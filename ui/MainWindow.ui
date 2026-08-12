@@ -1,0 +1,1183 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>MainWindow</class>
+ <widget class="QMainWindow" name="MainWindow">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>1120</width>
+    <height>760</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>RWCONTROL Qt 上位机</string>
+  </property>
+  <widget class="QWidget" name="centralWidget">
+   <layout class="QVBoxLayout" name="mainLayout">
+    <item>
+     <widget class="QGroupBox" name="connectionGroup">
+      <property name="title">
+       <string>连接</string>
+      </property>
+      <layout class="QHBoxLayout" name="connectionLayout">
+       <item>
+        <widget class="QLabel" name="targetIpLabel">
+         <property name="text">
+          <string>控制板 IP</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLineEdit" name="targetIpLineEdit">
+         <property name="text">
+          <string>192.168.31.88</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="targetPortLabel">
+         <property name="text">
+          <string>控制板端口</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QSpinBox" name="targetPortSpinBox">
+         <property name="maximum">
+          <number>65535</number>
+         </property>
+         <property name="value">
+          <number>8080</number>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="localPortLabel">
+         <property name="text">
+          <string>本地端口</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QSpinBox" name="localPortSpinBox">
+         <property name="maximum">
+          <number>65535</number>
+         </property>
+         <property name="value">
+          <number>8080</number>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="bindButton">
+         <property name="text">
+          <string>打开 UDP</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="closeButton">
+         <property name="text">
+          <string>关闭</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="statusLabel">
+         <property name="text">
+          <string>未绑定</string>
+         </property>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+    </item>
+    <item>
+     <widget class="QTabWidget" name="tabWidget">
+      <property name="currentIndex">
+       <number>0</number>
+      </property>
+      <widget class="QWidget" name="basicTab">
+       <attribute name="title">
+        <string>基础控制</string>
+       </attribute>
+       <layout class="QVBoxLayout" name="basicTabLayout">
+        <item>
+         <widget class="QGroupBox" name="basicCommandsGroup">
+          <property name="title">
+           <string>平台命令</string>
+          </property>
+          <layout class="QGridLayout" name="basicCommandsLayout">
+           <item row="0" column="0">
+            <widget class="QPushButton" name="getInfoButton">
+             <property name="text">
+              <string>查询信息</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="1">
+            <widget class="QPushButton" name="resetButton">
+             <property name="text">
+              <string>复位</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="2">
+            <widget class="QPushButton" name="middleButton">
+             <property name="text">
+              <string>到中位</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="3">
+            <widget class="QPushButton" name="topButton">
+             <property name="text">
+              <string>到顶</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="4">
+            <widget class="QPushButton" name="stopButton">
+             <property name="text">
+              <string>停止</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="5">
+            <widget class="QPushButton" name="safetyEnableButton">
+             <property name="text">
+              <string>使能光栅</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="6">
+            <widget class="QPushButton" name="safetyDisableButton">
+             <property name="text">
+              <string>失能光栅</string>
+             </property>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <layout class="QHBoxLayout" name="jogPanelsLayout">
+          <item>
+           <widget class="QGroupBox" name="axisJogGroup">
+            <property name="title">
+             <string>轴点动 CMD=0x10</string>
+            </property>
+            <layout class="QFormLayout" name="axisJogLayout">
+             <item row="0" column="0">
+              <widget class="QLabel" name="axisLabel">
+               <property name="text">
+                <string>轴号</string>
+               </property>
+              </widget>
+             </item>
+             <item row="0" column="1">
+              <widget class="QSpinBox" name="axisSpinBox">
+               <property name="minimum">
+                <number>1</number>
+               </property>
+               <property name="maximum">
+                <number>6</number>
+               </property>
+              </widget>
+             </item>
+             <item row="1" column="0">
+              <widget class="QLabel" name="axisIncrementLabel">
+               <property name="text">
+                <string>增量 mm</string>
+               </property>
+              </widget>
+             </item>
+             <item row="1" column="1">
+              <widget class="QSpinBox" name="axisIncrementSpinBox">
+               <property name="maximum">
+                <number>255</number>
+               </property>
+               <property name="value">
+                <number>10</number>
+               </property>
+              </widget>
+             </item>
+             <item row="2" column="0">
+              <widget class="QLabel" name="axisDirectionLabel">
+               <property name="text">
+                <string>方向</string>
+               </property>
+              </widget>
+             </item>
+             <item row="2" column="1">
+              <widget class="QComboBox" name="axisDirectionCombo">
+               <item>
+                <property name="text">
+                 <string>正方向</string>
+                </property>
+               </item>
+               <item>
+                <property name="text">
+                 <string>负方向</string>
+                </property>
+               </item>
+              </widget>
+             </item>
+             <item row="3" column="1">
+              <widget class="QPushButton" name="axisJogButton">
+               <property name="text">
+                <string>发送轴点动</string>
+               </property>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+          </item>
+          <item>
+           <widget class="QGroupBox" name="poseJogGroup">
+            <property name="title">
+             <string>位姿点动 CMD=0x11</string>
+            </property>
+            <layout class="QFormLayout" name="poseJogLayout">
+             <item row="0" column="0">
+              <widget class="QLabel" name="poseAxisLabel">
+               <property name="text">
+                <string>轴号</string>
+               </property>
+              </widget>
+             </item>
+             <item row="0" column="1">
+              <widget class="QSpinBox" name="poseAxisSpinBox">
+               <property name="minimum">
+                <number>1</number>
+               </property>
+               <property name="maximum">
+                <number>6</number>
+               </property>
+              </widget>
+             </item>
+             <item row="1" column="0">
+              <widget class="QLabel" name="posePositionIncrementLabel">
+               <property name="text">
+                <string>位置增量 mm</string>
+               </property>
+              </widget>
+             </item>
+             <item row="1" column="1">
+              <widget class="QSpinBox" name="posePositionIncrementSpinBox">
+               <property name="maximum">
+                <number>255</number>
+               </property>
+               <property name="value">
+                <number>10</number>
+               </property>
+              </widget>
+             </item>
+             <item row="2" column="0">
+              <widget class="QLabel" name="poseAttitudeIncrementLabel">
+               <property name="text">
+                <string>姿态增量 deg</string>
+               </property>
+              </widget>
+             </item>
+             <item row="2" column="1">
+              <widget class="QSpinBox" name="poseAttitudeIncrementSpinBox">
+               <property name="maximum">
+                <number>255</number>
+               </property>
+               <property name="value">
+                <number>1</number>
+               </property>
+              </widget>
+             </item>
+             <item row="3" column="0">
+              <widget class="QLabel" name="poseDirectionLabel">
+               <property name="text">
+                <string>方向</string>
+               </property>
+              </widget>
+             </item>
+             <item row="3" column="1">
+              <widget class="QComboBox" name="poseDirectionCombo">
+               <item>
+                <property name="text">
+                 <string>正方向</string>
+                </property>
+               </item>
+               <item>
+                <property name="text">
+                 <string>负方向</string>
+                </property>
+               </item>
+              </widget>
+             </item>
+             <item row="4" column="1">
+              <widget class="QPushButton" name="poseJogButton">
+               <property name="text">
+                <string>发送位姿点动</string>
+               </property>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+          </item>
+         </layout>
+        </item>
+        <item>
+         <spacer name="basicSpacer">
+          <property name="orientation">
+           <enum>Qt::Vertical</enum>
+          </property>
+          <property name="sizeHint" stdset="0">
+           <size>
+            <width>20</width>
+            <height>40</height>
+           </size>
+          </property>
+         </spacer>
+        </item>
+       </layout>
+      </widget>
+      <widget class="QWidget" name="followTab">
+       <attribute name="title">
+        <string>随动控制</string>
+       </attribute>
+       <layout class="QHBoxLayout" name="followTabLayout">
+        <item>
+         <widget class="QGroupBox" name="follow3Group">
+          <property name="title">
+           <string>三轴随动</string>
+          </property>
+          <layout class="QFormLayout" name="follow3Layout">
+           <item row="0" column="0">
+            <widget class="QLabel" name="follow3ModeLabel">
+             <property name="text">
+              <string>模式</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="1">
+            <widget class="QComboBox" name="follow3ModeCombo">
+             <item>
+              <property name="text">
+               <string>0x18 三轴姿态随动</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>0x17 陀螺仪姿态随动</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>0x19 三轴电缸随动</string>
+              </property>
+             </item>
+            </widget>
+           </item>
+           <item row="1" column="0">
+            <widget class="QLabel" name="f3Value1Label">
+             <property name="text">
+              <string>参数1 Z/L1</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="1">
+            <widget class="QDoubleSpinBox" name="f3Value1SpinBox">
+             <property name="minimum">
+              <double>-100000.000000000000000</double>
+             </property>
+             <property name="maximum">
+              <double>100000.000000000000000</double>
+             </property>
+             <property name="decimals">
+              <number>3</number>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="0">
+            <widget class="QLabel" name="f3Value2Label">
+             <property name="text">
+              <string>参数2 A/L2</string>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="1">
+            <widget class="QDoubleSpinBox" name="f3Value2SpinBox">
+             <property name="minimum">
+              <double>-100000.000000000000000</double>
+             </property>
+             <property name="maximum">
+              <double>100000.000000000000000</double>
+             </property>
+             <property name="decimals">
+              <number>3</number>
+             </property>
+            </widget>
+           </item>
+           <item row="3" column="0">
+            <widget class="QLabel" name="f3Value3Label">
+             <property name="text">
+              <string>参数3 B/L3</string>
+             </property>
+            </widget>
+           </item>
+           <item row="3" column="1">
+            <widget class="QDoubleSpinBox" name="f3Value3SpinBox">
+             <property name="minimum">
+              <double>-100000.000000000000000</double>
+             </property>
+             <property name="maximum">
+              <double>100000.000000000000000</double>
+             </property>
+             <property name="decimals">
+              <number>3</number>
+             </property>
+            </widget>
+           </item>
+           <item row="4" column="0">
+            <widget class="QLabel" name="f3SpeedLabel">
+             <property name="text">
+              <string>速度等级</string>
+             </property>
+            </widget>
+           </item>
+           <item row="4" column="1">
+            <widget class="QSpinBox" name="f3SpeedSpinBox">
+             <property name="minimum">
+              <number>1</number>
+             </property>
+             <property name="maximum">
+              <number>255</number>
+             </property>
+             <property name="value">
+              <number>1</number>
+             </property>
+            </widget>
+           </item>
+           <item row="5" column="1">
+            <widget class="QPushButton" name="f3SendButton">
+             <property name="text">
+              <string>发送三轴随动</string>
+             </property>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QGroupBox" name="follow6Group">
+          <property name="title">
+           <string>六轴随动</string>
+          </property>
+          <layout class="QFormLayout" name="follow6Layout">
+           <item row="0" column="0">
+            <widget class="QLabel" name="follow6ModeLabel">
+             <property name="text">
+              <string>模式</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="1">
+            <widget class="QComboBox" name="follow6ModeCombo">
+             <item>
+              <property name="text">
+               <string>0x20 六轴位姿随动</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>0x21 六轴电缸随动</string>
+              </property>
+             </item>
+            </widget>
+           </item>
+           <item row="1" column="0">
+            <widget class="QLabel" name="f6Value1Label">
+             <property name="text">
+              <string>参数1 Z/L1</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="1">
+            <widget class="QDoubleSpinBox" name="f6Value1SpinBox">
+             <property name="minimum">
+              <double>-100000.000000000000000</double>
+             </property>
+             <property name="maximum">
+              <double>100000.000000000000000</double>
+             </property>
+             <property name="decimals">
+              <number>3</number>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="0">
+            <widget class="QLabel" name="f6Value2Label">
+             <property name="text">
+              <string>参数2 A/L2</string>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="1">
+            <widget class="QDoubleSpinBox" name="f6Value2SpinBox">
+             <property name="minimum">
+              <double>-100000.000000000000000</double>
+             </property>
+             <property name="maximum">
+              <double>100000.000000000000000</double>
+             </property>
+             <property name="decimals">
+              <number>3</number>
+             </property>
+            </widget>
+           </item>
+           <item row="3" column="0">
+            <widget class="QLabel" name="f6Value3Label">
+             <property name="text">
+              <string>参数3 B/L3</string>
+             </property>
+            </widget>
+           </item>
+           <item row="3" column="1">
+            <widget class="QDoubleSpinBox" name="f6Value3SpinBox">
+             <property name="minimum">
+              <double>-100000.000000000000000</double>
+             </property>
+             <property name="maximum">
+              <double>100000.000000000000000</double>
+             </property>
+             <property name="decimals">
+              <number>3</number>
+             </property>
+            </widget>
+           </item>
+           <item row="4" column="0">
+            <widget class="QLabel" name="f6Value4Label">
+             <property name="text">
+              <string>参数4 C/L4</string>
+             </property>
+            </widget>
+           </item>
+           <item row="4" column="1">
+            <widget class="QDoubleSpinBox" name="f6Value4SpinBox">
+             <property name="minimum">
+              <double>-100000.000000000000000</double>
+             </property>
+             <property name="maximum">
+              <double>100000.000000000000000</double>
+             </property>
+             <property name="decimals">
+              <number>3</number>
+             </property>
+            </widget>
+           </item>
+           <item row="5" column="0">
+            <widget class="QLabel" name="f6Value5Label">
+             <property name="text">
+              <string>参数5 X/L5</string>
+             </property>
+            </widget>
+           </item>
+           <item row="5" column="1">
+            <widget class="QDoubleSpinBox" name="f6Value5SpinBox">
+             <property name="minimum">
+              <double>-100000.000000000000000</double>
+             </property>
+             <property name="maximum">
+              <double>100000.000000000000000</double>
+             </property>
+             <property name="decimals">
+              <number>3</number>
+             </property>
+            </widget>
+           </item>
+           <item row="6" column="0">
+            <widget class="QLabel" name="f6Value6Label">
+             <property name="text">
+              <string>参数6 Y/L6</string>
+             </property>
+            </widget>
+           </item>
+           <item row="6" column="1">
+            <widget class="QDoubleSpinBox" name="f6Value6SpinBox">
+             <property name="minimum">
+              <double>-100000.000000000000000</double>
+             </property>
+             <property name="maximum">
+              <double>100000.000000000000000</double>
+             </property>
+             <property name="decimals">
+              <number>3</number>
+             </property>
+            </widget>
+           </item>
+           <item row="7" column="0">
+            <widget class="QLabel" name="f6SpeedLabel">
+             <property name="text">
+              <string>速度等级</string>
+             </property>
+            </widget>
+           </item>
+           <item row="7" column="1">
+            <widget class="QSpinBox" name="f6SpeedSpinBox">
+             <property name="minimum">
+              <number>1</number>
+             </property>
+             <property name="maximum">
+              <number>255</number>
+             </property>
+             <property name="value">
+              <number>1</number>
+             </property>
+            </widget>
+           </item>
+           <item row="8" column="1">
+            <widget class="QPushButton" name="f6SendButton">
+             <property name="text">
+              <string>发送六轴随动</string>
+             </property>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+      <widget class="QWidget" name="acquisitionTab">
+       <attribute name="title">
+        <string>腿长采集</string>
+       </attribute>
+       <layout class="QVBoxLayout" name="acquisitionLayout">
+        <item>
+         <widget class="QGroupBox" name="lengthParamsGroup">
+          <property name="title">
+           <string>腿长换算参数</string>
+          </property>
+          <layout class="QGridLayout" name="lengthParamsLayout">
+           <item row="0" column="0">
+            <widget class="QLabel" name="leadLabel">
+             <property name="text">
+              <string>导程 D</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="1">
+            <widget class="QDoubleSpinBox" name="leadSpinBox">
+             <property name="maximum">
+              <double>100000.000000000000000</double>
+             </property>
+             <property name="decimals">
+              <number>6</number>
+             </property>
+             <property name="value">
+              <double>5.000000000000000</double>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="2">
+            <widget class="QLabel" name="reductionLabel">
+             <property name="text">
+              <string>减速比 S</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="3">
+            <widget class="QDoubleSpinBox" name="reductionSpinBox">
+             <property name="maximum">
+              <double>100000.000000000000000</double>
+             </property>
+             <property name="decimals">
+              <number>6</number>
+             </property>
+             <property name="value">
+              <double>1.500000000000000</double>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="4">
+            <widget class="QLabel" name="pulsesLabel">
+             <property name="text">
+              <string>每圈脉冲 N</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="5">
+            <widget class="QDoubleSpinBox" name="pulsesSpinBox">
+             <property name="maximum">
+              <double>1000000000.000000000000000</double>
+             </property>
+             <property name="decimals">
+              <number>0</number>
+             </property>
+             <property name="value">
+              <double>262144.000000000000000</double>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="6">
+            <widget class="QLabel" name="offsetLabel">
+             <property name="text">
+              <string>零点偏移</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="7">
+            <widget class="QDoubleSpinBox" name="offsetSpinBox">
+             <property name="minimum">
+              <double>-100000.000000000000000</double>
+             </property>
+             <property name="maximum">
+              <double>100000.000000000000000</double>
+             </property>
+             <property name="decimals">
+              <number>6</number>
+             </property>
+             <property name="value">
+              <double>10.000000000000000</double>
+             </property>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QGroupBox" name="collectGroup">
+          <property name="title">
+           <string>CSV 采集</string>
+          </property>
+          <layout class="QHBoxLayout" name="collectLayout">
+           <item>
+            <widget class="QLineEdit" name="csvPathLineEdit">
+             <property name="placeholderText">
+              <string>留空则自动生成 CSV 文件</string>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QPushButton" name="browseCsvButton">
+             <property name="text">
+              <string>选择</string>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QPushButton" name="startCollectButton">
+             <property name="text">
+              <string>开始采集</string>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QPushButton" name="stopCollectButton">
+             <property name="text">
+              <string>停止采集</string>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QCheckBox" name="logPeriodicCheckBox">
+             <property name="text">
+              <string>日志显示周期反馈</string>
+             </property>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLabel" name="collectStatusLabel">
+          <property name="text">
+           <string>未采集</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QTableWidget" name="legTable">
+          <property name="rowCount">
+           <number>6</number>
+          </property>
+          <property name="columnCount">
+           <number>4</number>
+          </property>
+          <column>
+           <property name="text">
+            <string>腿号</string>
+           </property>
+          </column>
+          <column>
+           <property name="text">
+            <string>电机位置 P</string>
+           </property>
+          </column>
+          <column>
+           <property name="text">
+            <string>电机转矩 T</string>
+           </property>
+          </column>
+          <column>
+           <property name="text">
+            <string>腿长 L(mm)</string>
+           </property>
+          </column>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+      <widget class="QWidget" name="imuTab">
+       <attribute name="title">
+        <string>IMU</string>
+       </attribute>
+       <layout class="QVBoxLayout" name="imuLayout">
+        <item>
+         <widget class="QGroupBox" name="imuConnectionGroup">
+          <property name="title">
+           <string>HWT6033 USB-CAN</string>
+          </property>
+          <layout class="QHBoxLayout" name="imuConnectionLayout">
+           <item>
+            <widget class="QLabel" name="imuProtocolLabel">
+             <property name="text">
+              <string>协议</string>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QComboBox" name="imuProtocolCombo">
+             <item>
+              <property name="text">
+               <string>自动</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>HWT6033 USB-CAN</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>ANO DT</string>
+              </property>
+             </item>
+            </widget>
+           </item>
+           <item>
+            <widget class="QLabel" name="imuPortLabel">
+             <property name="text">
+              <string>串口</string>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QComboBox" name="imuPortCombo"/>
+           </item>
+           <item>
+            <widget class="QPushButton" name="imuRefreshButton">
+             <property name="text">
+              <string>刷新</string>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QLabel" name="imuBaudLabel">
+             <property name="text">
+              <string>波特率</string>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QSpinBox" name="imuBaudSpinBox">
+             <property name="minimum">
+              <number>1200</number>
+             </property>
+             <property name="maximum">
+              <number>4000000</number>
+             </property>
+             <property name="value">
+              <number>2000000</number>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QPushButton" name="imuOpenButton">
+             <property name="text">
+              <string>打开 IMU</string>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QPushButton" name="imuCloseButton">
+             <property name="text">
+              <string>关闭</string>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QPushButton" name="imuConfigButton">
+             <property name="text">
+              <string>配置 100Hz</string>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QLabel" name="imuStatusLabel">
+             <property name="text">
+              <string>未连接</string>
+             </property>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QTableWidget" name="imuTable">
+          <property name="rowCount">
+           <number>3</number>
+          </property>
+          <property name="columnCount">
+           <number>4</number>
+          </property>
+          <row>
+           <property name="text">
+            <string>加速度 g</string>
+           </property>
+          </row>
+          <row>
+           <property name="text">
+            <string>角速度 °/s</string>
+           </property>
+          </row>
+          <row>
+           <property name="text">
+            <string>姿态角 °</string>
+           </property>
+          </row>
+          <column>
+           <property name="text">
+            <string>X/Roll</string>
+           </property>
+          </column>
+          <column>
+           <property name="text">
+            <string>Y/Pitch</string>
+           </property>
+          </column>
+          <column>
+           <property name="text">
+            <string>Z/Yaw</string>
+           </property>
+          </column>
+          <column>
+           <property name="text">
+            <string>状态</string>
+           </property>
+          </column>
+         </widget>
+        </item>
+        <item>
+         <spacer name="imuSpacer">
+          <property name="orientation">
+           <enum>Qt::Vertical</enum>
+          </property>
+          <property name="sizeHint" stdset="0">
+           <size>
+            <width>20</width>
+            <height>40</height>
+           </size>
+          </property>
+         </spacer>
+        </item>
+       </layout>
+      </widget>
+      <widget class="QWidget" name="customTab">
+       <attribute name="title">
+        <string>自定义报文</string>
+       </attribute>
+       <layout class="QVBoxLayout" name="customLayout">
+        <item>
+         <widget class="QPlainTextEdit" name="customHexEdit">
+          <property name="plainText">
+           <string>A5 00 00 00 00 00 EE 18</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="sendCustomButton">
+          <property name="text">
+           <string>发送原始十六进制报文</string>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+      <widget class="QWidget" name="logTab">
+       <attribute name="title">
+        <string>日志</string>
+       </attribute>
+       <layout class="QVBoxLayout" name="logLayout">
+        <item>
+         <widget class="QPlainTextEdit" name="logText">
+          <property name="readOnly">
+           <bool>true</bool>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="clearLogButton">
+          <property name="text">
+           <string>清空日志</string>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+      <widget class="QWidget" name="viz3dTab">
+       <attribute name="title">
+        <string>3D 可视化</string>
+       </attribute>
+       <layout class="QHBoxLayout" name="viz3dLayout">
+        <item>
+         <widget class="stewart::GeometryParamsWidget" name="geometryParamsWidget" native="true">
+          <property name="sizePolicy">
+           <sizepolicy hsizetype="Preferred" vsizetype="Expanding">
+            <horstretch>0</horstretch>
+            <verstretch>0</verstretch>
+           </sizepolicy>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <layout class="QVBoxLayout" name="viz3dRightLayout">
+          <item>
+           <widget class="stewart::StewartView3D" name="stewartView3D" native="true">
+            <property name="sizePolicy">
+             <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+              <horstretch>1</horstretch>
+              <verstretch>1</verstretch>
+             </sizepolicy>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QLabel" name="viz3dStatusLabel">
+            <property name="text">
+             <string>FK 就绪</string>
+            </property>
+           </widget>
+          </item>
+         </layout>
+        </item>
+       </layout>
+      </widget>
+      <widget class="QWidget" name="chartsTab">
+       <attribute name="title">
+        <string>曲线</string>
+       </attribute>
+       <layout class="QVBoxLayout" name="chartsLayout">
+        <item>
+         <widget class="QGroupBox" name="chartControlsBar">
+          <property name="title">
+           <string>时间窗</string>
+          </property>
+          <layout class="QHBoxLayout" name="chartControlsLayout">
+           <item>
+            <widget class="QRadioButton" name="chartWindowSamplesRadio">
+             <property name="text">
+              <string>按样本数</string>
+             </property>
+             <property name="checked">
+              <bool>true</bool>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QSpinBox" name="chartWindowSamplesSpin">
+             <property name="minimum">
+              <number>100</number>
+             </property>
+             <property name="maximum">
+              <number>10000</number>
+             </property>
+             <property name="value">
+              <number>1000</number>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QRadioButton" name="chartWindowSecondsRadio">
+             <property name="text">
+              <string>按秒</string>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QDoubleSpinBox" name="chartWindowSecondsSpin">
+             <property name="minimum">
+              <double>5.0</double>
+             </property>
+             <property name="maximum">
+              <double>300.0</double>
+             </property>
+             <property name="value">
+              <double>30.0</double>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QPushButton" name="chartClearButton">
+             <property name="text">
+              <string>清空曲线</string>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <spacer name="chartControlsSpacer">
+             <property name="orientation">
+              <enum>Qt::Horizontal</enum>
+             </property>
+            </spacer>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="stewart::ChartPanel" name="chartPanel" native="true">
+          <property name="sizePolicy">
+           <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+            <horstretch>0</horstretch>
+            <verstretch>1</verstretch>
+           </sizepolicy>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+     </widget>
+    </item>
+   </layout>
+  </widget>
+ </widget>
+ <customwidgets>
+  <customwidget>
+   <class>stewart::StewartView3D</class>
+   <extends>QWidget</extends>
+   <header>viz3d/StewartView3D.h</header>
+   <container>1</container>
+  </customwidget>
+  <customwidget>
+   <class>stewart::ChartPanel</class>
+   <extends>QWidget</extends>
+   <header>chart/ChartPanel.h</header>
+   <container>1</container>
+  </customwidget>
+  <customwidget>
+   <class>stewart::GeometryParamsWidget</class>
+   <extends>QWidget</extends>
+   <header>widgets/GeometryParamsWidget.h</header>
+   <container>1</container>
+  </customwidget>
+ </customwidgets>
+ <resources/>
+ <connections/>
+</ui>
