@@ -385,14 +385,14 @@
            </item>
            <item row="1" column="1">
             <widget class="QDoubleSpinBox" name="f3Value1SpinBox">
+             <property name="decimals">
+              <number>3</number>
+             </property>
              <property name="minimum">
               <double>-100000.000000000000000</double>
              </property>
              <property name="maximum">
               <double>100000.000000000000000</double>
-             </property>
-             <property name="decimals">
-              <number>3</number>
              </property>
             </widget>
            </item>
@@ -405,14 +405,14 @@
            </item>
            <item row="2" column="1">
             <widget class="QDoubleSpinBox" name="f3Value2SpinBox">
+             <property name="decimals">
+              <number>3</number>
+             </property>
              <property name="minimum">
               <double>-100000.000000000000000</double>
              </property>
              <property name="maximum">
               <double>100000.000000000000000</double>
-             </property>
-             <property name="decimals">
-              <number>3</number>
              </property>
             </widget>
            </item>
@@ -425,14 +425,14 @@
            </item>
            <item row="3" column="1">
             <widget class="QDoubleSpinBox" name="f3Value3SpinBox">
+             <property name="decimals">
+              <number>3</number>
+             </property>
              <property name="minimum">
               <double>-100000.000000000000000</double>
              </property>
              <property name="maximum">
               <double>100000.000000000000000</double>
-             </property>
-             <property name="decimals">
-              <number>3</number>
              </property>
             </widget>
            </item>
@@ -502,14 +502,14 @@
            </item>
            <item row="1" column="1">
             <widget class="QDoubleSpinBox" name="f6Value1SpinBox">
+             <property name="decimals">
+              <number>3</number>
+             </property>
              <property name="minimum">
               <double>-100000.000000000000000</double>
              </property>
              <property name="maximum">
               <double>100000.000000000000000</double>
-             </property>
-             <property name="decimals">
-              <number>3</number>
              </property>
             </widget>
            </item>
@@ -522,14 +522,14 @@
            </item>
            <item row="2" column="1">
             <widget class="QDoubleSpinBox" name="f6Value2SpinBox">
+             <property name="decimals">
+              <number>3</number>
+             </property>
              <property name="minimum">
               <double>-100000.000000000000000</double>
              </property>
              <property name="maximum">
               <double>100000.000000000000000</double>
-             </property>
-             <property name="decimals">
-              <number>3</number>
              </property>
             </widget>
            </item>
@@ -542,14 +542,14 @@
            </item>
            <item row="3" column="1">
             <widget class="QDoubleSpinBox" name="f6Value3SpinBox">
+             <property name="decimals">
+              <number>3</number>
+             </property>
              <property name="minimum">
               <double>-100000.000000000000000</double>
              </property>
              <property name="maximum">
               <double>100000.000000000000000</double>
-             </property>
-             <property name="decimals">
-              <number>3</number>
              </property>
             </widget>
            </item>
@@ -562,14 +562,14 @@
            </item>
            <item row="4" column="1">
             <widget class="QDoubleSpinBox" name="f6Value4SpinBox">
+             <property name="decimals">
+              <number>3</number>
+             </property>
              <property name="minimum">
               <double>-100000.000000000000000</double>
              </property>
              <property name="maximum">
               <double>100000.000000000000000</double>
-             </property>
-             <property name="decimals">
-              <number>3</number>
              </property>
             </widget>
            </item>
@@ -582,14 +582,14 @@
            </item>
            <item row="5" column="1">
             <widget class="QDoubleSpinBox" name="f6Value5SpinBox">
+             <property name="decimals">
+              <number>3</number>
+             </property>
              <property name="minimum">
               <double>-100000.000000000000000</double>
              </property>
              <property name="maximum">
               <double>100000.000000000000000</double>
-             </property>
-             <property name="decimals">
-              <number>3</number>
              </property>
             </widget>
            </item>
@@ -602,14 +602,14 @@
            </item>
            <item row="6" column="1">
             <widget class="QDoubleSpinBox" name="f6Value6SpinBox">
+             <property name="decimals">
+              <number>3</number>
+             </property>
              <property name="minimum">
               <double>-100000.000000000000000</double>
              </property>
              <property name="maximum">
               <double>100000.000000000000000</double>
-             </property>
-             <property name="decimals">
-              <number>3</number>
              </property>
             </widget>
            </item>
@@ -665,14 +665,14 @@
            </item>
            <item row="0" column="1">
             <widget class="QDoubleSpinBox" name="leadSpinBox">
-             <property name="maximum">
-              <double>100000.000000000000000</double>
-             </property>
              <property name="decimals">
               <number>6</number>
              </property>
+             <property name="maximum">
+              <double>100000.000000000000000</double>
+             </property>
              <property name="value">
-              <double>5.000000000000000</double>
+              <double>10.000000000000000</double>
              </property>
             </widget>
            </item>
@@ -685,14 +685,14 @@
            </item>
            <item row="0" column="3">
             <widget class="QDoubleSpinBox" name="reductionSpinBox">
-             <property name="maximum">
-              <double>100000.000000000000000</double>
-             </property>
              <property name="decimals">
               <number>6</number>
              </property>
+             <property name="maximum">
+              <double>100000.000000000000000</double>
+             </property>
              <property name="value">
-              <double>1.500000000000000</double>
+              <double>1.000000000000000</double>
              </property>
             </widget>
            </item>
@@ -705,11 +705,11 @@
            </item>
            <item row="0" column="5">
             <widget class="QDoubleSpinBox" name="pulsesSpinBox">
-             <property name="maximum">
-              <double>1000000000.000000000000000</double>
-             </property>
              <property name="decimals">
               <number>0</number>
+             </property>
+             <property name="maximum">
+              <double>1000000000.000000000000000</double>
              </property>
              <property name="value">
               <double>262144.000000000000000</double>
@@ -725,14 +725,14 @@
            </item>
            <item row="0" column="7">
             <widget class="QDoubleSpinBox" name="offsetSpinBox">
+             <property name="decimals">
+              <number>6</number>
+             </property>
              <property name="minimum">
               <double>-100000.000000000000000</double>
              </property>
              <property name="maximum">
               <double>100000.000000000000000</double>
-             </property>
-             <property name="decimals">
-              <number>6</number>
              </property>
              <property name="value">
               <double>10.000000000000000</double>
@@ -801,6 +801,12 @@
           <property name="columnCount">
            <number>4</number>
           </property>
+          <row/>
+          <row/>
+          <row/>
+          <row/>
+          <row/>
+          <row/>
           <column>
            <property name="text">
             <string>腿号</string>
@@ -1114,13 +1120,13 @@
            <item>
             <widget class="QDoubleSpinBox" name="chartWindowSecondsSpin">
              <property name="minimum">
-              <double>5.0</double>
+              <double>5.000000000000000</double>
              </property>
              <property name="maximum">
-              <double>300.0</double>
+              <double>300.000000000000000</double>
              </property>
              <property name="value">
-              <double>30.0</double>
+              <double>30.000000000000000</double>
              </property>
             </widget>
            </item>
@@ -1135,6 +1141,12 @@
             <spacer name="chartControlsSpacer">
              <property name="orientation">
               <enum>Qt::Horizontal</enum>
+             </property>
+             <property name="sizeHint" stdset="0">
+              <size>
+               <width>0</width>
+               <height>0</height>
+              </size>
              </property>
             </spacer>
            </item>
