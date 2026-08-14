@@ -752,6 +752,12 @@ void MainWindow::onDatagramReceived(const QByteArray& packet, const QHostAddress
         return;
     }
 
+    if (!feedback->crcOk) {
+        appendLog("DROP", QString::fromUtf8("忽略 CRC 错误帧 %1:%2  %3")
+                            .arg(sender.toString()).arg(senderPort).arg(rwcontrol::toHex(packet)));
+        return;
+    }
+
     if (feedback->kind == rwcontrol::FeedbackKind::Periodic) {
         const bool updateUi = shouldUpdatePeriodicUi(platform);
         if (updateUi || m_recorders[platform].isRecording()) {
