@@ -4,6 +4,8 @@
 #include <QMainWindow>
 #include <QTableWidgetItem>
 #include <QTimer>
+#include <QString>
+#include <QVector>
 
 #include <array>
 #include <memory>
@@ -19,6 +21,7 @@
 
 QT_BEGIN_NAMESPACE
 class QComboBox;
+class QDoubleSpinBox;
 class QLabel;
 class QPushButton;
 class QSpinBox;
@@ -56,6 +59,8 @@ private:
     void setupImuUi();
     void setupLegTable();
     void setupVisualization();
+    void loadSineMotionPresets();
+    void applySineMotionPreset(int comboIndex);
     bool ensureUdpBound();
     bool targetEndpoint(QHostAddress* host, quint16* port);
     int platformForSender(const QHostAddress& sender, quint16 senderPort) const;
@@ -67,6 +72,7 @@ private:
     void sendCustomPacket();
     void sendFollow3();
     void sendFollow6();
+    void sendSineMotion();
     void refreshImuPorts();
     void openImu(int channel);
     void closeImu(int channel);
@@ -109,9 +115,14 @@ private:
         QString lastRejectReason;
         QByteArray lastRejectedFrame;
     };
+    struct SineMotionPreset {
+        QString name;
+        QVector<float> values;
+    };
     std::array<std::unique_ptr<imu::ImuSerialClient>, kImuChannelCount> m_imus;
     std::array<ImuChannelWidgets, kImuChannelCount> m_imuWidgets;
     std::array<ImuChannelState, kImuChannelCount> m_imuStates;
+    QVector<SineMotionPreset> m_sineMotionPresets;
     std::array<CsvRecorder, kPlatformCount> m_recorders;
     stewart::TargetState m_targetState;
     stewart::StewartGeometry m_geometry;

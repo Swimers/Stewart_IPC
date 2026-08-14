@@ -96,7 +96,7 @@
     <item>
      <widget class="QTabWidget" name="tabWidget">
       <property name="currentIndex">
-       <number>2</number>
+       <number>1</number>
       </property>
       <widget class="QWidget" name="basicTab">
        <attribute name="title">
@@ -343,302 +343,382 @@
        <attribute name="title">
         <string>随动控制</string>
        </attribute>
-       <layout class="QHBoxLayout" name="followTabLayout">
+       <layout class="QVBoxLayout" name="followTabLayout">
         <item>
-         <widget class="QGroupBox" name="follow3Group">
-          <property name="title">
-           <string>三轴随动</string>
-          </property>
-          <layout class="QFormLayout" name="follow3Layout">
-           <item row="0" column="0">
-            <widget class="QLabel" name="follow3ModeLabel">
-             <property name="text">
-              <string>模式</string>
-             </property>
-            </widget>
-           </item>
-           <item row="0" column="1">
-            <widget class="QComboBox" name="follow3ModeCombo">
-             <item>
-              <property name="text">
-               <string>0x18 三轴姿态随动</string>
-              </property>
+         <layout class="QHBoxLayout" name="followControlLayout">
+          <item>
+           <widget class="QGroupBox" name="follow3Group">
+            <property name="title">
+             <string>三轴随动</string>
+            </property>
+            <layout class="QFormLayout" name="follow3Layout">
+             <item row="0" column="0">
+              <widget class="QLabel" name="follow3ModeLabel">
+               <property name="text">
+                <string>模式</string>
+               </property>
+              </widget>
              </item>
-             <item>
-              <property name="text">
-               <string>0x17 陀螺仪姿态随动</string>
-              </property>
+             <item row="0" column="1">
+              <widget class="QComboBox" name="follow3ModeCombo">
+               <item>
+                <property name="text">
+                 <string>0x18 三轴姿态随动</string>
+                </property>
+               </item>
+               <item>
+                <property name="text">
+                 <string>0x17 陀螺仪姿态随动</string>
+                </property>
+               </item>
+               <item>
+                <property name="text">
+                 <string>0x19 三轴电缸随动</string>
+                </property>
+               </item>
+              </widget>
              </item>
-             <item>
-              <property name="text">
-               <string>0x19 三轴电缸随动</string>
-              </property>
+             <item row="1" column="0">
+              <widget class="QLabel" name="f3Value1Label">
+               <property name="text">
+                <string>参数1 Z/L1</string>
+               </property>
+              </widget>
              </item>
-            </widget>
-           </item>
-           <item row="1" column="0">
-            <widget class="QLabel" name="f3Value1Label">
-             <property name="text">
-              <string>参数1 Z/L1</string>
-             </property>
-            </widget>
-           </item>
-           <item row="1" column="1">
-            <widget class="QDoubleSpinBox" name="f3Value1SpinBox">
-             <property name="decimals">
-              <number>3</number>
-             </property>
-             <property name="minimum">
-              <double>-100000.000000000000000</double>
-             </property>
-             <property name="maximum">
-              <double>100000.000000000000000</double>
-             </property>
-            </widget>
-           </item>
-           <item row="2" column="0">
-            <widget class="QLabel" name="f3Value2Label">
-             <property name="text">
-              <string>参数2 A/L2</string>
-             </property>
-            </widget>
-           </item>
-           <item row="2" column="1">
-            <widget class="QDoubleSpinBox" name="f3Value2SpinBox">
-             <property name="decimals">
-              <number>3</number>
-             </property>
-             <property name="minimum">
-              <double>-100000.000000000000000</double>
-             </property>
-             <property name="maximum">
-              <double>100000.000000000000000</double>
-             </property>
-            </widget>
-           </item>
-           <item row="3" column="0">
-            <widget class="QLabel" name="f3Value3Label">
-             <property name="text">
-              <string>参数3 B/L3</string>
-             </property>
-            </widget>
-           </item>
-           <item row="3" column="1">
-            <widget class="QDoubleSpinBox" name="f3Value3SpinBox">
-             <property name="decimals">
-              <number>3</number>
-             </property>
-             <property name="minimum">
-              <double>-100000.000000000000000</double>
-             </property>
-             <property name="maximum">
-              <double>100000.000000000000000</double>
-             </property>
-            </widget>
-           </item>
-           <item row="4" column="0">
-            <widget class="QLabel" name="f3SpeedLabel">
-             <property name="text">
-              <string>速度等级</string>
-             </property>
-            </widget>
-           </item>
-           <item row="4" column="1">
-            <widget class="QSpinBox" name="f3SpeedSpinBox">
-             <property name="minimum">
-              <number>1</number>
-             </property>
-             <property name="maximum">
-              <number>255</number>
-             </property>
-             <property name="value">
-              <number>1</number>
-             </property>
-            </widget>
-           </item>
-           <item row="5" column="1">
-            <widget class="QPushButton" name="f3SendButton">
-             <property name="text">
-              <string>发送三轴随动</string>
-             </property>
-            </widget>
-           </item>
-          </layout>
-         </widget>
+             <item row="1" column="1">
+              <widget class="QDoubleSpinBox" name="f3Value1SpinBox">
+               <property name="decimals">
+                <number>3</number>
+               </property>
+               <property name="minimum">
+                <double>-100000.000000000000000</double>
+               </property>
+               <property name="maximum">
+                <double>100000.000000000000000</double>
+               </property>
+              </widget>
+             </item>
+             <item row="2" column="0">
+              <widget class="QLabel" name="f3Value2Label">
+               <property name="text">
+                <string>参数2 A/L2</string>
+               </property>
+              </widget>
+             </item>
+             <item row="2" column="1">
+              <widget class="QDoubleSpinBox" name="f3Value2SpinBox">
+               <property name="decimals">
+                <number>3</number>
+               </property>
+               <property name="minimum">
+                <double>-100000.000000000000000</double>
+               </property>
+               <property name="maximum">
+                <double>100000.000000000000000</double>
+               </property>
+              </widget>
+             </item>
+             <item row="3" column="0">
+              <widget class="QLabel" name="f3Value3Label">
+               <property name="text">
+                <string>参数3 B/L3</string>
+               </property>
+              </widget>
+             </item>
+             <item row="3" column="1">
+              <widget class="QDoubleSpinBox" name="f3Value3SpinBox">
+               <property name="decimals">
+                <number>3</number>
+               </property>
+               <property name="minimum">
+                <double>-100000.000000000000000</double>
+               </property>
+               <property name="maximum">
+                <double>100000.000000000000000</double>
+               </property>
+              </widget>
+             </item>
+             <item row="4" column="0">
+              <widget class="QLabel" name="f3SpeedLabel">
+               <property name="text">
+                <string>速度等级</string>
+               </property>
+              </widget>
+             </item>
+             <item row="4" column="1">
+              <widget class="QSpinBox" name="f3SpeedSpinBox">
+               <property name="minimum">
+                <number>1</number>
+               </property>
+               <property name="maximum">
+                <number>255</number>
+               </property>
+               <property name="value">
+                <number>1</number>
+               </property>
+              </widget>
+             </item>
+             <item row="5" column="1">
+              <widget class="QPushButton" name="f3SendButton">
+               <property name="text">
+                <string>发送三轴随动</string>
+               </property>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+          </item>
+          <item>
+           <widget class="QGroupBox" name="follow6Group">
+            <property name="title">
+             <string>六轴随动</string>
+            </property>
+            <layout class="QFormLayout" name="follow6Layout">
+             <item row="0" column="0">
+              <widget class="QLabel" name="follow6ModeLabel">
+               <property name="text">
+                <string>模式</string>
+               </property>
+              </widget>
+             </item>
+             <item row="0" column="1">
+              <widget class="QComboBox" name="follow6ModeCombo">
+               <item>
+                <property name="text">
+                 <string>0x20 六轴位姿随动</string>
+                </property>
+               </item>
+               <item>
+                <property name="text">
+                 <string>0x21 六轴电缸随动</string>
+                </property>
+               </item>
+              </widget>
+             </item>
+             <item row="1" column="0">
+              <widget class="QLabel" name="f6Value1Label">
+               <property name="text">
+                <string>参数1 Z/L1</string>
+               </property>
+              </widget>
+             </item>
+             <item row="1" column="1">
+              <widget class="QDoubleSpinBox" name="f6Value1SpinBox">
+               <property name="decimals">
+                <number>3</number>
+               </property>
+               <property name="minimum">
+                <double>-100000.000000000000000</double>
+               </property>
+               <property name="maximum">
+                <double>100000.000000000000000</double>
+               </property>
+              </widget>
+             </item>
+             <item row="2" column="0">
+              <widget class="QLabel" name="f6Value2Label">
+               <property name="text">
+                <string>参数2 A/L2</string>
+               </property>
+              </widget>
+             </item>
+             <item row="2" column="1">
+              <widget class="QDoubleSpinBox" name="f6Value2SpinBox">
+               <property name="decimals">
+                <number>3</number>
+               </property>
+               <property name="minimum">
+                <double>-100000.000000000000000</double>
+               </property>
+               <property name="maximum">
+                <double>100000.000000000000000</double>
+               </property>
+              </widget>
+             </item>
+             <item row="3" column="0">
+              <widget class="QLabel" name="f6Value3Label">
+               <property name="text">
+                <string>参数3 B/L3</string>
+               </property>
+              </widget>
+             </item>
+             <item row="3" column="1">
+              <widget class="QDoubleSpinBox" name="f6Value3SpinBox">
+               <property name="decimals">
+                <number>3</number>
+               </property>
+               <property name="minimum">
+                <double>-100000.000000000000000</double>
+               </property>
+               <property name="maximum">
+                <double>100000.000000000000000</double>
+               </property>
+              </widget>
+             </item>
+             <item row="4" column="0">
+              <widget class="QLabel" name="f6Value4Label">
+               <property name="text">
+                <string>参数4 C/L4</string>
+               </property>
+              </widget>
+             </item>
+             <item row="4" column="1">
+              <widget class="QDoubleSpinBox" name="f6Value4SpinBox">
+               <property name="decimals">
+                <number>3</number>
+               </property>
+               <property name="minimum">
+                <double>-100000.000000000000000</double>
+               </property>
+               <property name="maximum">
+                <double>100000.000000000000000</double>
+               </property>
+              </widget>
+             </item>
+             <item row="5" column="0">
+              <widget class="QLabel" name="f6Value5Label">
+               <property name="text">
+                <string>参数5 X/L5</string>
+               </property>
+              </widget>
+             </item>
+             <item row="5" column="1">
+              <widget class="QDoubleSpinBox" name="f6Value5SpinBox">
+               <property name="decimals">
+                <number>3</number>
+               </property>
+               <property name="minimum">
+                <double>-100000.000000000000000</double>
+               </property>
+               <property name="maximum">
+                <double>100000.000000000000000</double>
+               </property>
+              </widget>
+             </item>
+             <item row="6" column="0">
+              <widget class="QLabel" name="f6Value6Label">
+               <property name="text">
+                <string>参数6 Y/L6</string>
+               </property>
+              </widget>
+             </item>
+             <item row="6" column="1">
+              <widget class="QDoubleSpinBox" name="f6Value6SpinBox">
+               <property name="decimals">
+                <number>3</number>
+               </property>
+               <property name="minimum">
+                <double>-100000.000000000000000</double>
+               </property>
+               <property name="maximum">
+                <double>100000.000000000000000</double>
+               </property>
+              </widget>
+             </item>
+             <item row="7" column="0">
+              <widget class="QLabel" name="f6SpeedLabel">
+               <property name="text">
+                <string>速度等级</string>
+               </property>
+              </widget>
+             </item>
+             <item row="7" column="1">
+              <widget class="QSpinBox" name="f6SpeedSpinBox">
+               <property name="minimum">
+                <number>1</number>
+               </property>
+               <property name="maximum">
+                <number>255</number>
+               </property>
+               <property name="value">
+                <number>1</number>
+               </property>
+              </widget>
+             </item>
+             <item row="8" column="1">
+              <widget class="QPushButton" name="f6SendButton">
+               <property name="text">
+                <string>发送六轴随动</string>
+               </property>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+          </item>
+         </layout>
         </item>
         <item>
-         <widget class="QGroupBox" name="follow6Group">
+         <widget class="QGroupBox" name="sineMotionGroup">
           <property name="title">
-           <string>六轴随动</string>
+           <string>周期/简谐运动 CMD=0x16</string>
           </property>
-          <layout class="QFormLayout" name="follow6Layout">
-           <item row="0" column="0">
-            <widget class="QLabel" name="follow6ModeLabel">
-             <property name="text">
-              <string>模式</string>
-             </property>
-            </widget>
-           </item>
-           <item row="0" column="1">
-            <widget class="QComboBox" name="follow6ModeCombo">
+          <layout class="QVBoxLayout" name="sineMotionGroupLayout">
+           <item>
+            <layout class="QHBoxLayout" name="sinePresetLayout">
              <item>
-              <property name="text">
-               <string>0x20 六轴位姿随动</string>
-              </property>
+              <widget class="QLabel" name="sinePresetLabel">
+               <property name="text">
+                <string>预制参数</string>
+               </property>
+              </widget>
              </item>
              <item>
-              <property name="text">
-               <string>0x21 六轴电缸随动</string>
-              </property>
+              <widget class="QComboBox" name="sinePresetCombo"/>
              </item>
-            </widget>
+             <item>
+              <spacer name="sinePresetSpacer">
+               <property name="orientation">
+                <enum>Qt::Horizontal</enum>
+               </property>
+               <property name="sizeHint" stdset="0">
+                <size><width>40</width><height>20</height></size>
+               </property>
+              </spacer>
+             </item>
+            </layout>
            </item>
-           <item row="1" column="0">
-            <widget class="QLabel" name="f6Value1Label">
-             <property name="text">
-              <string>参数1 Z/L1</string>
-             </property>
-            </widget>
-           </item>
-           <item row="1" column="1">
-            <widget class="QDoubleSpinBox" name="f6Value1SpinBox">
-             <property name="decimals">
-              <number>3</number>
-             </property>
-             <property name="minimum">
-              <double>-100000.000000000000000</double>
-             </property>
-             <property name="maximum">
-              <double>100000.000000000000000</double>
-             </property>
-            </widget>
-           </item>
-           <item row="2" column="0">
-            <widget class="QLabel" name="f6Value2Label">
-             <property name="text">
-              <string>参数2 A/L2</string>
-             </property>
-            </widget>
-           </item>
-           <item row="2" column="1">
-            <widget class="QDoubleSpinBox" name="f6Value2SpinBox">
-             <property name="decimals">
-              <number>3</number>
-             </property>
-             <property name="minimum">
-              <double>-100000.000000000000000</double>
-             </property>
-             <property name="maximum">
-              <double>100000.000000000000000</double>
-             </property>
-            </widget>
-           </item>
-           <item row="3" column="0">
-            <widget class="QLabel" name="f6Value3Label">
-             <property name="text">
-              <string>参数3 B/L3</string>
-             </property>
-            </widget>
-           </item>
-           <item row="3" column="1">
-            <widget class="QDoubleSpinBox" name="f6Value3SpinBox">
-             <property name="decimals">
-              <number>3</number>
-             </property>
-             <property name="minimum">
-              <double>-100000.000000000000000</double>
-             </property>
-             <property name="maximum">
-              <double>100000.000000000000000</double>
-             </property>
-            </widget>
-           </item>
-           <item row="4" column="0">
-            <widget class="QLabel" name="f6Value4Label">
-             <property name="text">
-              <string>参数4 C/L4</string>
-             </property>
-            </widget>
-           </item>
-           <item row="4" column="1">
-            <widget class="QDoubleSpinBox" name="f6Value4SpinBox">
-             <property name="decimals">
-              <number>3</number>
-             </property>
-             <property name="minimum">
-              <double>-100000.000000000000000</double>
-             </property>
-             <property name="maximum">
-              <double>100000.000000000000000</double>
-             </property>
-            </widget>
-           </item>
-           <item row="5" column="0">
-            <widget class="QLabel" name="f6Value5Label">
-             <property name="text">
-              <string>参数5 X/L5</string>
-             </property>
-            </widget>
-           </item>
-           <item row="5" column="1">
-            <widget class="QDoubleSpinBox" name="f6Value5SpinBox">
-             <property name="decimals">
-              <number>3</number>
-             </property>
-             <property name="minimum">
-              <double>-100000.000000000000000</double>
-             </property>
-             <property name="maximum">
-              <double>100000.000000000000000</double>
-             </property>
-            </widget>
-           </item>
-           <item row="6" column="0">
-            <widget class="QLabel" name="f6Value6Label">
-             <property name="text">
-              <string>参数6 Y/L6</string>
-             </property>
-            </widget>
-           </item>
-           <item row="6" column="1">
-            <widget class="QDoubleSpinBox" name="f6Value6SpinBox">
-             <property name="decimals">
-              <number>3</number>
-             </property>
-             <property name="minimum">
-              <double>-100000.000000000000000</double>
-             </property>
-             <property name="maximum">
-              <double>100000.000000000000000</double>
-             </property>
-            </widget>
-           </item>
-           <item row="7" column="0">
-            <widget class="QLabel" name="f6SpeedLabel">
-             <property name="text">
-              <string>速度等级</string>
-             </property>
-            </widget>
-           </item>
-           <item row="7" column="1">
-            <widget class="QSpinBox" name="f6SpeedSpinBox">
-             <property name="minimum">
-              <number>1</number>
-             </property>
-             <property name="maximum">
-              <number>255</number>
-             </property>
-             <property name="value">
-              <number>1</number>
-             </property>
-            </widget>
-           </item>
-           <item row="8" column="1">
-            <widget class="QPushButton" name="f6SendButton">
-             <property name="text">
-              <string>发送六轴随动</string>
-             </property>
-            </widget>
+           <item>
+            <layout class="QGridLayout" name="sineMotionLayout">
+             <item row="0" column="0"><widget class="QLabel" name="sineAxisHeaderLabel"><property name="text"><string>自由度</string></property></widget></item>
+             <item row="0" column="1"><widget class="QLabel" name="sineAmplitudeHeaderLabel"><property name="text"><string>幅值 A</string></property></widget></item>
+             <item row="0" column="2"><widget class="QLabel" name="sinePeriodHeaderLabel"><property name="text"><string>T（周期/频率）</string></property></widget></item>
+             <item row="0" column="3"><widget class="QLabel" name="sinePhaseHeaderLabel"><property name="text"><string>相位 phi（按固件定义）</string></property></widget></item>
+             <item row="0" column="4"><widget class="QLabel" name="sineOffsetHeaderLabel"><property name="text"><string>偏置 B</string></property></widget></item>
+             <item row="1" column="0"><widget class="QLabel" name="sineZLabel"><property name="text"><string>Z（mm）</string></property></widget></item>
+             <item row="1" column="1"><widget class="QDoubleSpinBox" name="sineZAmplitudeSpinBox"><property name="decimals"><number>4</number></property><property name="minimum"><double>-100000.000000000000000</double></property><property name="maximum"><double>100000.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
+             <item row="1" column="2"><widget class="QDoubleSpinBox" name="sineZPeriodSpinBox"><property name="decimals"><number>4</number></property><property name="maximum"><double>100000.000000000000000</double></property><property name="value"><double>1.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
+             <item row="1" column="3"><widget class="QDoubleSpinBox" name="sineZPhaseSpinBox"><property name="decimals"><number>4</number></property><property name="minimum"><double>-360000.000000000000000</double></property><property name="maximum"><double>360000.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
+             <item row="1" column="4"><widget class="QDoubleSpinBox" name="sineZOffsetSpinBox"><property name="decimals"><number>4</number></property><property name="minimum"><double>-100000.000000000000000</double></property><property name="maximum"><double>100000.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
+             <item row="2" column="0"><widget class="QLabel" name="sineALabel"><property name="text"><string>A（deg）</string></property></widget></item>
+             <item row="2" column="1"><widget class="QDoubleSpinBox" name="sineAAmplitudeSpinBox"><property name="decimals"><number>4</number></property><property name="minimum"><double>-100000.000000000000000</double></property><property name="maximum"><double>100000.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
+             <item row="2" column="2"><widget class="QDoubleSpinBox" name="sineAPeriodSpinBox"><property name="decimals"><number>4</number></property><property name="maximum"><double>100000.000000000000000</double></property><property name="value"><double>1.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
+             <item row="2" column="3"><widget class="QDoubleSpinBox" name="sineAPhaseSpinBox"><property name="decimals"><number>4</number></property><property name="minimum"><double>-360000.000000000000000</double></property><property name="maximum"><double>360000.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
+             <item row="2" column="4"><widget class="QDoubleSpinBox" name="sineAOffsetSpinBox"><property name="decimals"><number>4</number></property><property name="minimum"><double>-100000.000000000000000</double></property><property name="maximum"><double>100000.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
+             <item row="3" column="0"><widget class="QLabel" name="sineBLabel"><property name="text"><string>B（deg）</string></property></widget></item>
+             <item row="3" column="1"><widget class="QDoubleSpinBox" name="sineBAmplitudeSpinBox"><property name="decimals"><number>4</number></property><property name="minimum"><double>-100000.000000000000000</double></property><property name="maximum"><double>100000.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
+             <item row="3" column="2"><widget class="QDoubleSpinBox" name="sineBPeriodSpinBox"><property name="decimals"><number>4</number></property><property name="maximum"><double>100000.000000000000000</double></property><property name="value"><double>1.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
+             <item row="3" column="3"><widget class="QDoubleSpinBox" name="sineBPhaseSpinBox"><property name="decimals"><number>4</number></property><property name="minimum"><double>-360000.000000000000000</double></property><property name="maximum"><double>360000.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
+             <item row="3" column="4"><widget class="QDoubleSpinBox" name="sineBOffsetSpinBox"><property name="decimals"><number>4</number></property><property name="minimum"><double>-100000.000000000000000</double></property><property name="maximum"><double>100000.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
+             <item row="4" column="0"><widget class="QLabel" name="sineCLabel"><property name="text"><string>C（deg）</string></property></widget></item>
+             <item row="4" column="1"><widget class="QDoubleSpinBox" name="sineCAmplitudeSpinBox"><property name="decimals"><number>4</number></property><property name="minimum"><double>-100000.000000000000000</double></property><property name="maximum"><double>100000.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
+             <item row="4" column="2"><widget class="QDoubleSpinBox" name="sineCPeriodSpinBox"><property name="decimals"><number>4</number></property><property name="maximum"><double>100000.000000000000000</double></property><property name="value"><double>1.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
+             <item row="4" column="3"><widget class="QDoubleSpinBox" name="sineCPhaseSpinBox"><property name="decimals"><number>4</number></property><property name="minimum"><double>-360000.000000000000000</double></property><property name="maximum"><double>360000.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
+             <item row="4" column="4"><widget class="QDoubleSpinBox" name="sineCOffsetSpinBox"><property name="decimals"><number>4</number></property><property name="minimum"><double>-100000.000000000000000</double></property><property name="maximum"><double>100000.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
+             <item row="5" column="0"><widget class="QLabel" name="sineXLabel"><property name="text"><string>X（mm）</string></property></widget></item>
+             <item row="5" column="1"><widget class="QDoubleSpinBox" name="sineXAmplitudeSpinBox"><property name="decimals"><number>4</number></property><property name="minimum"><double>-100000.000000000000000</double></property><property name="maximum"><double>100000.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
+             <item row="5" column="2"><widget class="QDoubleSpinBox" name="sineXPeriodSpinBox"><property name="decimals"><number>4</number></property><property name="maximum"><double>100000.000000000000000</double></property><property name="value"><double>1.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
+             <item row="5" column="3"><widget class="QDoubleSpinBox" name="sineXPhaseSpinBox"><property name="decimals"><number>4</number></property><property name="minimum"><double>-360000.000000000000000</double></property><property name="maximum"><double>360000.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
+             <item row="5" column="4"><widget class="QDoubleSpinBox" name="sineXOffsetSpinBox"><property name="decimals"><number>4</number></property><property name="minimum"><double>-100000.000000000000000</double></property><property name="maximum"><double>100000.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
+             <item row="6" column="0"><widget class="QLabel" name="sineYLabel"><property name="text"><string>Y（mm）</string></property></widget></item>
+             <item row="6" column="1"><widget class="QDoubleSpinBox" name="sineYAmplitudeSpinBox"><property name="decimals"><number>4</number></property><property name="minimum"><double>-100000.000000000000000</double></property><property name="maximum"><double>100000.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
+             <item row="6" column="2"><widget class="QDoubleSpinBox" name="sineYPeriodSpinBox"><property name="decimals"><number>4</number></property><property name="maximum"><double>100000.000000000000000</double></property><property name="value"><double>1.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
+             <item row="6" column="3"><widget class="QDoubleSpinBox" name="sineYPhaseSpinBox"><property name="decimals"><number>4</number></property><property name="minimum"><double>-360000.000000000000000</double></property><property name="maximum"><double>360000.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
+             <item row="6" column="4"><widget class="QDoubleSpinBox" name="sineYOffsetSpinBox"><property name="decimals"><number>4</number></property><property name="minimum"><double>-100000.000000000000000</double></property><property name="maximum"><double>100000.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
+             <item row="7" column="0"><widget class="QLabel" name="sineTimeLabel"><property name="text"><string>时间参数 t</string></property></widget></item>
+             <item row="7" column="1"><widget class="QDoubleSpinBox" name="sineTimeSpinBox"><property name="decimals"><number>4</number></property><property name="maximum"><double>100000.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
+             <item row="7" column="2" colspan="2"><widget class="QLabel" name="sineFirmwareHintLabel"><property name="text"><string>T 和相位单位请按固件定义填写</string></property></widget></item>
+             <item row="7" column="4"><widget class="QPushButton" name="sineMotionSendButton"><property name="text"><string>发送周期/简谐运动</string></property></widget></item>
+            </layout>
            </item>
           </layout>
          </widget>
@@ -908,17 +988,44 @@
          <layout class="QHBoxLayout" name="legTablesLayout">
           <item>
            <widget class="QGroupBox" name="lowerLegTableGroup">
-            <property name="title"><string>下平台周期反馈</string></property>
+            <property name="title">
+             <string>下平台周期反馈</string>
+            </property>
             <layout class="QVBoxLayout" name="lowerLegTableLayout">
              <item>
               <widget class="QTableWidget" name="lowerLegTable">
-               <property name="rowCount"><number>6</number></property>
-               <property name="columnCount"><number>4</number></property>
-               <row/><row/><row/><row/><row/><row/>
-               <column><property name="text"><string>腿号</string></property></column>
-               <column><property name="text"><string>电机位置 P</string></property></column>
-               <column><property name="text"><string>电机转矩 T</string></property></column>
-               <column><property name="text"><string>腿长 L(mm)</string></property></column>
+               <property name="rowCount">
+                <number>6</number>
+               </property>
+               <property name="columnCount">
+                <number>4</number>
+               </property>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <column>
+                <property name="text">
+                 <string>腿号</string>
+                </property>
+               </column>
+               <column>
+                <property name="text">
+                 <string>电机位置 P</string>
+                </property>
+               </column>
+               <column>
+                <property name="text">
+                 <string>电机转矩 T</string>
+                </property>
+               </column>
+               <column>
+                <property name="text">
+                 <string>腿长 L(mm)</string>
+                </property>
+               </column>
               </widget>
              </item>
             </layout>
@@ -926,17 +1033,44 @@
           </item>
           <item>
            <widget class="QGroupBox" name="upperLegTableGroup">
-            <property name="title"><string>上平台周期反馈</string></property>
+            <property name="title">
+             <string>上平台周期反馈</string>
+            </property>
             <layout class="QVBoxLayout" name="upperLegTableLayout">
              <item>
               <widget class="QTableWidget" name="upperLegTable">
-               <property name="rowCount"><number>6</number></property>
-               <property name="columnCount"><number>4</number></property>
-               <row/><row/><row/><row/><row/><row/>
-               <column><property name="text"><string>腿号</string></property></column>
-               <column><property name="text"><string>电机位置 P</string></property></column>
-               <column><property name="text"><string>电机转矩 T</string></property></column>
-               <column><property name="text"><string>腿长 L(mm)</string></property></column>
+               <property name="rowCount">
+                <number>6</number>
+               </property>
+               <property name="columnCount">
+                <number>4</number>
+               </property>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <column>
+                <property name="text">
+                 <string>腿号</string>
+                </property>
+               </column>
+               <column>
+                <property name="text">
+                 <string>电机位置 P</string>
+                </property>
+               </column>
+               <column>
+                <property name="text">
+                 <string>电机转矩 T</string>
+                </property>
+               </column>
+               <column>
+                <property name="text">
+                 <string>腿长 L(mm)</string>
+                </property>
+               </column>
               </widget>
              </item>
             </layout>

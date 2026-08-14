@@ -11,13 +11,18 @@
 #include <QComboBox>
 #include <QDateTime>
 #include <QDir>
+#include <QDoubleSpinBox>
 #include <QFileDialog>
+#include <QFile>
 #include <QGroupBox>
 #include <QHeaderView>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QSerialPortInfo>
 #include <QSpinBox>
 #include <QTableWidget>
@@ -85,6 +90,7 @@ MainWindow::MainWindow(QWidget* parent)
     refreshImuPorts();
     setupVisualization();
     setupConnections();
+    loadSineMotionPresets();
     m_imuUiTimer.start(kImuUiIntervalMs);
 }
 
@@ -101,6 +107,93 @@ void MainWindow::setupVisualization()
     m_geometry = ui->geometryParamsWidget->currentValue();
     m_fk = std::make_unique<stewart::ForwardKinematics>(m_geometry);
     ui->stewartView3D->setPlatformGeometry(m_geometry);
+}
+
+void MainWindow::loadSineMotionPresets()
+{
+    ui->sinePresetCombo->clear();
+    ui->sinePresetCombo->addItem(QString::fromUtf8("手动输入"));
+    m_sineMotionPresets.clear();
+
+    const QString filePath = QDir(QCoreApplication::applicationDirPath())
+                                 .filePath(QStringLiteral("config/sine_motion_presets.json"));
+    QFile file(filePath);
+    if (!file.open(QIODevice::ReadOnly)) {
+        appendLog("SYS", QString::fromUtf8("未加载周期运动预制参数: %1").arg(filePath));
+        return;
+    }
+
+    QJsonParseError parseError;
+    const QJsonDocument document = QJsonDocument::fromJson(file.readAll(), &parseError);
+    if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
+        appendLog("ERR", QString::fromUtf8("周期运动预制参数 JSON 无效: %1").arg(parseError.errorString()));
+        return;
+    }
+
+    const QJsonArray presets = document.object().value(QStringLiteral("presets")).toArray();
+    for (const QJsonValue& presetValue : presets) {
+        const QJsonObject presetObject = presetValue.toObject();
+        const QString name = presetObject.value(QStringLiteral("name")).toString().trimmed();
+        const QJsonArray values = presetObject.value(QStringLiteral("values")).toArray();
+        if (name.isEmpty() || values.size() != 25) {
+            appendLog("ERR", QString::fromUtf8("跳过无效周期运动预制项: 名称为空或参数数量不是 25"));
+            continue;
+        }
+
+        SineMotionPreset preset;
+        preset.name = name;
+        preset.values.reserve(25);
+        bool valid = true;
+        for (const QJsonValue& value : values) {
+            if (!value.isDouble()) {
+                valid = false;
+                break;
+            }
+            preset.values.append(static_cast<float>(value.toDouble()));
+        }
+        if (!valid) {
+            appendLog("ERR", QString::fromUtf8("跳过无效周期运动预制项: %1").arg(name));
+            continue;
+        }
+        m_sineMotionPresets.append(preset);
+        ui->sinePresetCombo->addItem(name);
+    }
+
+    appendLog("SYS", QString::fromUtf8("已加载 %1 个周期运动预制参数").arg(m_sineMotionPresets.size()));
+}
+
+void MainWindow::applySineMotionPreset(int comboIndex)
+{
+    if (comboIndex <= 0 || comboIndex > m_sineMotionPresets.size()) {
+        return;
+    }
+
+    const QVector<float>& values = m_sineMotionPresets[comboIndex - 1].values;
+    const std::array<QDoubleSpinBox*, 6> amplitude = {
+        ui->sineZAmplitudeSpinBox, ui->sineAAmplitudeSpinBox, ui->sineBAmplitudeSpinBox,
+        ui->sineCAmplitudeSpinBox, ui->sineXAmplitudeSpinBox, ui->sineYAmplitudeSpinBox,
+    };
+    const std::array<QDoubleSpinBox*, 6> periodOrFrequency = {
+        ui->sineZPeriodSpinBox, ui->sineAPeriodSpinBox, ui->sineBPeriodSpinBox,
+        ui->sineCPeriodSpinBox, ui->sineXPeriodSpinBox, ui->sineYPeriodSpinBox,
+    };
+    const std::array<QDoubleSpinBox*, 6> phase = {
+        ui->sineZPhaseSpinBox, ui->sineAPhaseSpinBox, ui->sineBPhaseSpinBox,
+        ui->sineCPhaseSpinBox, ui->sineXPhaseSpinBox, ui->sineYPhaseSpinBox,
+    };
+    const std::array<QDoubleSpinBox*, 6> offset = {
+        ui->sineZOffsetSpinBox, ui->sineAOffsetSpinBox, ui->sineBOffsetSpinBox,
+        ui->sineCOffsetSpinBox, ui->sineXOffsetSpinBox, ui->sineYOffsetSpinBox,
+    };
+    for (int axis = 0; axis < 6; ++axis) {
+        amplitude[axis]->setValue(values[axis * 4]);
+        periodOrFrequency[axis]->setValue(values[axis * 4 + 1]);
+        phase[axis]->setValue(values[axis * 4 + 2]);
+        offset[axis]->setValue(values[axis * 4 + 3]);
+    }
+    ui->sineTimeSpinBox->setValue(values[24]);
+    appendLog("SYS", QString::fromUtf8("已应用周期运动预制参数: %1")
+                         .arg(m_sineMotionPresets[comboIndex - 1].name));
 }
 
 void MainWindow::setupImuUi()
@@ -291,6 +384,9 @@ void MainWindow::setupConnections()
     });
     connect(ui->f3SendButton, &QPushButton::clicked, this, &MainWindow::sendFollow3);
     connect(ui->f6SendButton, &QPushButton::clicked, this, &MainWindow::sendFollow6);
+    connect(ui->sineMotionSendButton, &QPushButton::clicked, this, &MainWindow::sendSineMotion);
+    connect(ui->sinePresetCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, &MainWindow::applySineMotionPreset);
     connect(ui->sendCustomButton, &QPushButton::clicked, this, &MainWindow::sendCustomPacket);
 
     connect(ui->geometryParamsWidget, &stewart::GeometryParamsWidget::geometryChanged,
@@ -602,6 +698,37 @@ void MainWindow::sendFollow6()
                                    .arg(rwcontrol::commandName(cmd))
                                    .arg(values[0]).arg(values[1]).arg(values[2])
                                    .arg(values[3]).arg(values[4]).arg(values[5]));
+}
+
+void MainWindow::sendSineMotion()
+{
+    const std::array<QDoubleSpinBox*, 6> amplitude = {
+        ui->sineZAmplitudeSpinBox, ui->sineAAmplitudeSpinBox, ui->sineBAmplitudeSpinBox,
+        ui->sineCAmplitudeSpinBox, ui->sineXAmplitudeSpinBox, ui->sineYAmplitudeSpinBox,
+    };
+    const std::array<QDoubleSpinBox*, 6> periodOrFrequency = {
+        ui->sineZPeriodSpinBox, ui->sineAPeriodSpinBox, ui->sineBPeriodSpinBox,
+        ui->sineCPeriodSpinBox, ui->sineXPeriodSpinBox, ui->sineYPeriodSpinBox,
+    };
+    const std::array<QDoubleSpinBox*, 6> phase = {
+        ui->sineZPhaseSpinBox, ui->sineAPhaseSpinBox, ui->sineBPhaseSpinBox,
+        ui->sineCPhaseSpinBox, ui->sineXPhaseSpinBox, ui->sineYPhaseSpinBox,
+    };
+    const std::array<QDoubleSpinBox*, 6> offset = {
+        ui->sineZOffsetSpinBox, ui->sineAOffsetSpinBox, ui->sineBOffsetSpinBox,
+        ui->sineCOffsetSpinBox, ui->sineXOffsetSpinBox, ui->sineYOffsetSpinBox,
+    };
+    QVector<float> parameters;
+    parameters.reserve(25);
+    for (int axis = 0; axis < 6; ++axis) {
+        parameters << static_cast<float>(amplitude[axis]->value())
+                   << static_cast<float>(periodOrFrequency[axis]->value())
+                   << static_cast<float>(phase[axis]->value())
+                   << static_cast<float>(offset[axis]->value());
+    }
+    parameters << static_cast<float>(ui->sineTimeSpinBox->value());
+    sendPacket(rwcontrol::buildSineMotion(parameters), QStringLiteral("SINE_MOTION CMD=0x16"));
+    insertCollectionSeparator(QStringLiteral("SINE_MOTION CMD=0x16"));
 }
 
 QString MainWindow::platformName(int platform) const
