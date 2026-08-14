@@ -197,7 +197,8 @@ void MainWindow::setupConnections()
 {
     connect(ui->bindButton, &QPushButton::clicked, this, &MainWindow::bindUdp);
     connect(ui->closeButton, &QPushButton::clicked, this, &MainWindow::closeUdp);
-    connect(ui->browseCsvButton, &QPushButton::clicked, this, &MainWindow::chooseCsvPath);
+    connect(ui->browseLowerCsvButton, &QPushButton::clicked, this, [this]() { chooseCsvPath(LowerPlatform); });
+    connect(ui->browseUpperCsvButton, &QPushButton::clicked, this, [this]() { chooseCsvPath(UpperPlatform); });
     connect(ui->startCollectButton, &QPushButton::clicked, this, &MainWindow::startCollect);
     connect(ui->stopCollectButton, &QPushButton::clicked, this, &MainWindow::stopCollect);
     connect(ui->clearLogButton, &QPushButton::clicked, ui->logText, &QPlainTextEdit::clear);
@@ -332,16 +333,16 @@ void MainWindow::onChartWindowChanged()
                                    ui->chartWindowSecondsSpin->value());
 }
 
-bool MainWindow::shouldUpdatePeriodicUi()
+bool MainWindow::shouldUpdatePeriodicUi(int platform)
 {
     if (!m_periodicUiClock.isValid()) {
         m_periodicUiClock.start();
-        m_lastPeriodicUiMs = -1;
+        m_lastPeriodicUiMs.fill(-1);
     }
 
     const qint64 nowMs = m_periodicUiClock.elapsed();
-    if (m_lastPeriodicUiMs < 0 || nowMs - m_lastPeriodicUiMs >= kPeriodicUiMinIntervalMs) {
-        m_lastPeriodicUiMs = nowMs;
+    if (m_lastPeriodicUiMs[platform] < 0 || nowMs - m_lastPeriodicUiMs[platform] >= kPeriodicUiMinIntervalMs) {
+        m_lastPeriodicUiMs[platform] = nowMs;
         return true;
     }
     return false;
@@ -349,16 +350,19 @@ bool MainWindow::shouldUpdatePeriodicUi()
 
 void MainWindow::setupLegTable()
 {
-    ui->legTable->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
-    ui->legTable->verticalHeader()->setVisible(false);
-    ui->legTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    ui->legTable->setSelectionBehavior(QAbstractItemView::SelectRows);
+    const std::array<QTableWidget*, kPlatformCount> tables = {ui->lowerLegTable, ui->upperLegTable};
+    for (QTableWidget* table : tables) {
+        table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+        table->verticalHeader()->setVisible(false);
+        table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+        table->setSelectionBehavior(QAbstractItemView::SelectRows);
 
-    for (int row = 0; row < 6; ++row) {
-        ui->legTable->setItem(row, 0, new QTableWidgetItem(QString("L%1").arg(row + 1)));
-        ui->legTable->setItem(row, 1, new QTableWidgetItem("-"));
-        ui->legTable->setItem(row, 2, new QTableWidgetItem("-"));
-        ui->legTable->setItem(row, 3, new QTableWidgetItem("-"));
+        for (int row = 0; row < 6; ++row) {
+            table->setItem(row, 0, new QTableWidgetItem(QString("L%1").arg(row + 1)));
+            table->setItem(row, 1, new QTableWidgetItem("-"));
+            table->setItem(row, 2, new QTableWidgetItem("-"));
+            table->setItem(row, 3, new QTableWidgetItem("-"));
+        }
     }
 }
 
@@ -577,7 +581,7 @@ void MainWindow::sendFollow3()
     m_targetState.captureFollow3(cmd, v1, v2, v3, speed);
     const QByteArray packet = rwcontrol::buildFollow3(cmd, v1, v2, v3, speed);
     sendPacket(packet, rwcontrol::commandName(cmd));
-    m_recorder.insertSeparator(QString("FOLLOW3 %1 v1=%2 v2=%3 v3=%4").arg(rwcontrol::commandName(cmd)).arg(v1).arg(v2).arg(v3));
+    insertCollectionSeparator(QString("FOLLOW3 %1 v1=%2 v2=%3 v3=%4").arg(rwcontrol::commandName(cmd)).arg(v1).arg(v2).arg(v3));
 }
 
 void MainWindow::sendFollow6()
@@ -594,58 +598,154 @@ void MainWindow::sendFollow6()
     const quint8 speed = static_cast<quint8>(ui->f6SpeedSpinBox->value());
     m_targetState.captureFollow6(cmd, values, speed);
     sendPacket(rwcontrol::buildFollow6(cmd, values, speed), rwcontrol::commandName(cmd));
-    m_recorder.insertSeparator(QString("FOLLOW6 %1 v1=%2 v2=%3 v3=%4 v4=%5 v5=%6 v6=%7")
+    insertCollectionSeparator(QString("FOLLOW6 %1 v1=%2 v2=%3 v3=%4 v4=%5 v5=%6 v6=%7")
                                    .arg(rwcontrol::commandName(cmd))
                                    .arg(values[0]).arg(values[1]).arg(values[2])
                                    .arg(values[3]).arg(values[4]).arg(values[5]));
 }
 
-void MainWindow::chooseCsvPath()
+QString MainWindow::platformName(int platform) const
 {
-    const QString path = QFileDialog::getSaveFileName(this, "\u9009\u62E9\u817F\u957F\u91C7\u96C6 CSV", defaultCsvPath(), "CSV \u6587\u4EF6 (*.csv);;\u6240\u6709\u6587\u4EF6 (*.*)");
+    return platform == LowerPlatform ? QString::fromUtf8("下平台") : QString::fromUtf8("上平台");
+}
+
+int MainWindow::platformForSender(const QHostAddress& sender, quint16 senderPort) const
+{
+    for (int platform = 0; platform < kPlatformCount; ++platform) {
+        const bool enabled = platform == LowerPlatform
+                                 ? ui->lowerPlatformEnabledCheckBox->isChecked()
+                                 : ui->upperPlatformEnabledCheckBox->isChecked();
+        const QString ipText = platform == LowerPlatform
+                                   ? ui->lowerPlatformIpLineEdit->text().trimmed()
+                                   : ui->upperPlatformIpLineEdit->text().trimmed();
+        const quint16 port = static_cast<quint16>(platform == LowerPlatform
+                                                      ? ui->lowerPlatformPortSpinBox->value()
+                                                      : ui->upperPlatformPortSpinBox->value());
+        if (enabled && sender == QHostAddress(ipText) && senderPort == port) {
+            return platform;
+        }
+    }
+    return -1;
+}
+
+void MainWindow::chooseCsvPath(int platform)
+{
+    const QString path = QFileDialog::getSaveFileName(this,
+                                                       QString::fromUtf8("选择%1腿长采集 CSV").arg(platformName(platform)),
+                                                       defaultCsvPath(platform),
+                                                       "CSV 文件 (*.csv);;所有文件 (*.*)");
     if (!path.isEmpty()) {
-        ui->csvPathLineEdit->setText(path);
+        (platform == LowerPlatform ? ui->lowerCsvPathLineEdit : ui->upperCsvPathLineEdit)->setText(path);
+    }
+}
+
+void MainWindow::updateCollectStatus(int platform, const QString& text)
+{
+    (platform == LowerPlatform ? ui->lowerCollectStatusLabel : ui->upperCollectStatusLabel)
+        ->setText(QString::fromUtf8("%1：%2").arg(platformName(platform), text));
+}
+
+void MainWindow::insertCollectionSeparator(const QString& label)
+{
+    for (CsvRecorder& recorder : m_recorders) {
+        recorder.insertSeparator(label);
     }
 }
 
 void MainWindow::startCollect()
 {
     QString error;
-    const LegLengthParameters parameters = currentLegParameters();
-    if (!LegLengthCalculator::validate(parameters, &error)) {
-        QMessageBox::warning(this, "\u817F\u957F\u53C2\u6570\u9519\u8BEF", error);
+    if (!LegLengthCalculator::validate(currentLegParameters(), &error)) {
+        QMessageBox::warning(this, "腿长参数错误", error);
         return;
     }
 
-    QString path = ui->csvPathLineEdit->text().trimmed();
-    if (path.isEmpty()) {
-        path = defaultCsvPath();
-        ui->csvPathLineEdit->setText(path);
-    }
-
-    if (!m_recorder.start(path, &error)) {
-        QMessageBox::warning(this, "CSV \u6253\u5F00\u5931\u8D25", error);
+    const std::array<bool, kPlatformCount> enabled = {
+        ui->lowerPlatformEnabledCheckBox->isChecked(), ui->upperPlatformEnabledCheckBox->isChecked(),
+    };
+    if (!enabled[LowerPlatform] && !enabled[UpperPlatform]) {
+        QMessageBox::warning(this, "未选择数据源", "请至少启用一个平台数据源。");
         return;
     }
 
-    m_collectStatusClock.restart();
-    ui->collectStatusLabel->setText(QString::fromUtf8("\xE9\x87\x87\xE9\x9B\x86\xE4\xB8\xAD: %1").arg(path));
-    appendLog("SYS", QString::fromUtf8("\xE5\xBC\x80\xE5\xA7\x8B\xE9\x87\x87\xE9\x9B\x86\xE8\x85\xBF\xE9\x95\xBF CSV: %1").arg(path));
+    for (int platform = 0; platform < kPlatformCount; ++platform) {
+        if (!enabled[platform]) {
+            continue;
+        }
+        const QString ipText = (platform == LowerPlatform ? ui->lowerPlatformIpLineEdit : ui->upperPlatformIpLineEdit)->text().trimmed();
+        if (QHostAddress(ipText).isNull()) {
+            QMessageBox::warning(this, "数据源地址错误", QString("%1 IP 地址格式不正确。").arg(platformName(platform)));
+            return;
+        }
+    }
+
+    if (enabled[LowerPlatform] && enabled[UpperPlatform]
+        && QHostAddress(ui->lowerPlatformIpLineEdit->text().trimmed())
+               == QHostAddress(ui->upperPlatformIpLineEdit->text().trimmed())
+        && ui->lowerPlatformPortSpinBox->value() == ui->upperPlatformPortSpinBox->value()) {
+        QMessageBox::warning(this, "数据源重复", "上下平台不能配置为相同的来源 IP 和端口。");
+        return;
+    }
+
+    const QString lowerPath = ui->lowerCsvPathLineEdit->text().trimmed();
+    const QString upperPath = ui->upperCsvPathLineEdit->text().trimmed();
+    if (enabled[LowerPlatform] && enabled[UpperPlatform] && !lowerPath.isEmpty() && lowerPath == upperPath) {
+        QMessageBox::warning(this, "CSV 路径重复", "上下平台必须使用不同的 CSV 文件。");
+        return;
+    }
+
+    for (int platform = 0; platform < kPlatformCount; ++platform) {
+        if (!enabled[platform]) {
+            m_recorders[platform].stop();
+            updateCollectStatus(platform, "未启用");
+        }
+    }
+
+    for (int platform = 0; platform < kPlatformCount; ++platform) {
+        if (!enabled[platform]) {
+            continue;
+        }
+        auto* pathEdit = platform == LowerPlatform ? ui->lowerCsvPathLineEdit : ui->upperCsvPathLineEdit;
+        QString path = pathEdit->text().trimmed();
+        if (path.isEmpty()) {
+            path = defaultCsvPath(platform);
+            pathEdit->setText(path);
+        }
+        if (!m_recorders[platform].start(path, &error)) {
+            for (CsvRecorder& recorder : m_recorders) {
+                recorder.stop();
+            }
+            QMessageBox::warning(this, "CSV 打开失败", error);
+            return;
+        }
+        m_collectStatusClocks[platform].restart();
+        updateCollectStatus(platform, QString("采集中: 0 条 -> %1").arg(path));
+        appendLog("SYS", QString("开始采集%1 CSV: %2").arg(platformName(platform), path));
+    }
 }
 
 void MainWindow::stopCollect()
 {
-    if (!m_recorder.isRecording()) {
-        return;
+    for (int platform = 0; platform < kPlatformCount; ++platform) {
+        if (!m_recorders[platform].isRecording()) {
+            continue;
+        }
+        const int count = m_recorders[platform].sampleCount();
+        m_recorders[platform].stop();
+        updateCollectStatus(platform, QString("已停止，累计 %1 条").arg(count));
+        appendLog("SYS", QString("停止采集%1，累计 %2 条").arg(platformName(platform)).arg(count));
     }
-    const int count = m_recorder.sampleCount();
-    m_recorder.stop();
-    ui->collectStatusLabel->setText(QString::fromUtf8("\xE5\xB7\xB2\xE5\x81\x9C\xE6\xAD\xA2\xEF\xBC\x8C\xE7\xB4\xAF\xE8\xAE\xA1 %1 \xE6\x9D\xA1").arg(count));
-    appendLog("SYS", QString::fromUtf8("\xE5\x81\x9C\xE6\xAD\xA2\xE9\x87\x87\xE9\x9B\x86\xEF\xBC\x8C\xE7\xB4\xAF\xE8\xAE\xA1 %1 \xE6\x9D\xA1").arg(count));
 }
 
 void MainWindow::onDatagramReceived(const QByteArray& packet, const QHostAddress& sender, quint16 senderPort)
 {
+    const int platform = platformForSender(sender, senderPort);
+    if (platform < 0) {
+        appendLog("DROP", QString::fromUtf8("忽略未配置来源 %1:%2  %3")
+                            .arg(sender.toString()).arg(senderPort).arg(rwcontrol::toHex(packet)));
+        return;
+    }
+
     const auto feedback = rwcontrol::parseFeedback(packet);
     if (!feedback.has_value()) {
         appendLog("RX", QString("%1:%2  %3").arg(sender.toString()).arg(senderPort).arg(rwcontrol::toHex(packet)));
@@ -653,9 +753,9 @@ void MainWindow::onDatagramReceived(const QByteArray& packet, const QHostAddress
     }
 
     if (feedback->kind == rwcontrol::FeedbackKind::Periodic) {
-        const bool updateUi = shouldUpdatePeriodicUi();
-        if (updateUi || m_recorder.isRecording()) {
-            handlePeriodicFeedback(*feedback, updateUi);
+        const bool updateUi = shouldUpdatePeriodicUi(platform);
+        if (updateUi || m_recorders[platform].isRecording()) {
+            handlePeriodicFeedback(*feedback, updateUi, platform);
         }
         if (!ui->logPeriodicCheckBox->isChecked() || !updateUi) {
             return;
@@ -791,12 +891,12 @@ void MainWindow::updateFeedbackView(const rwcontrol::Feedback& feedback, const Q
     appendLog("RX", message);
 }
 
-void MainWindow::handlePeriodicFeedback(const rwcontrol::Feedback& feedback, bool updateUi)
+void MainWindow::handlePeriodicFeedback(const rwcontrol::Feedback& feedback, bool updateUi, int platform)
 {
     QString error;
     const LegLengthParameters parameters = currentLegParameters();
     if (!LegLengthCalculator::validate(parameters, &error)) {
-        ui->collectStatusLabel->setText(error);
+        updateCollectStatus(platform, error);
         return;
     }
 
@@ -808,8 +908,8 @@ void MainWindow::handlePeriodicFeedback(const rwcontrol::Feedback& feedback, boo
     // }
 
     if (updateUi) {
+        updateLegTable(platform, feedback, lengths);
         // Charts and 3D temporarily disabled for debugging
-        // updateLegTable(feedback, lengths);
         // const std::optional<stewart::Pose6> ghostOpt = m_targetState.toTargetPose(m_geometry, pose);
         // const qint64 tMs = ui->chartPanel->elapsedMs();
         // ui->stewartView3D->updatePose(pose, lengths, ghostOpt);
@@ -824,29 +924,32 @@ void MainWindow::handlePeriodicFeedback(const rwcontrol::Feedback& feedback, boo
         //         .arg(pose.residualMm, 0, 'f', 4));
     }
 
-    if (m_recorder.isRecording()) {
-        if (!m_recorder.appendSample(feedback, lengths, pose, currentImuSnapshots(), &error)) {
+    if (m_recorders[platform].isRecording()) {
+        if (!m_recorders[platform].appendSample(feedback, lengths, pose, currentImuSnapshots(), &error)) {
             appendLog("ERR", error);
             return;
         }
-        if (!m_collectStatusClock.isValid() || m_collectStatusClock.elapsed() >= 500) {
-            ui->collectStatusLabel->setText(QString::fromUtf8("\xE9\x87\x87\xE9\x9B\x86\xE4\xB8\xAD: %1 \xE6\x9D\xA1 -> %2").arg(m_recorder.sampleCount()).arg(m_recorder.filePath()));
-            m_collectStatusClock.restart();
+        if (!m_collectStatusClocks[platform].isValid() || m_collectStatusClocks[platform].elapsed() >= 500) {
+            updateCollectStatus(platform, QString::fromUtf8("采集中: %1 条 -> %2")
+                                             .arg(m_recorders[platform].sampleCount())
+                                             .arg(m_recorders[platform].filePath()));
+            m_collectStatusClocks[platform].restart();
         }
     }
 }
 
-void MainWindow::updateLegTable(const rwcontrol::Feedback& feedback, const QVector<double>& lengths)
+void MainWindow::updateLegTable(int platform, const rwcontrol::Feedback& feedback, const QVector<double>& lengths)
 {
+    QTableWidget* table = platform == LowerPlatform ? ui->lowerLegTable : ui->upperLegTable;
     for (int row = 0; row < 6; ++row) {
         const qint32 position = row < feedback.motorPositions.size() ? feedback.motorPositions[row] : 0;
         const qint32 torque = row < feedback.motorTorques.size() ? feedback.motorTorques[row] : 0;
         const double length = row < lengths.size() ? lengths[row] : 0.0;
 
-        ui->legTable->item(row, 0)->setText(QString("L%1").arg(row + 1));
-        ui->legTable->item(row, 1)->setText(QString::number(position));
-        ui->legTable->item(row, 2)->setText(QString::number(torque));
-        ui->legTable->item(row, 3)->setText(QString::number(length, 'f', 3));
+        table->item(row, 0)->setText(QString("L%1").arg(row + 1));
+        table->item(row, 1)->setText(QString::number(position));
+        table->item(row, 2)->setText(QString::number(torque));
+        table->item(row, 3)->setText(QString::number(length, 'f', 3));
     }
 }
 
@@ -860,9 +963,11 @@ LegLengthParameters MainWindow::currentLegParameters() const
     return parameters;
 }
 
-QString MainWindow::defaultCsvPath() const
+QString MainWindow::defaultCsvPath(int platform) const
 {
-    const QString fileName = QString("leg_length_%1.csv").arg(QDateTime::currentDateTime().toString("yyyyMMdd_HHmmss"));
+    const QString fileName = QString("leg_length_%1_%2.csv")
+                                 .arg(platform == LowerPlatform ? QStringLiteral("lower") : QStringLiteral("upper"))
+                                 .arg(QDateTime::currentDateTime().toString("yyyyMMdd_HHmmss"));
     return QDir(QCoreApplication::applicationDirPath()).filePath(fileName);
 }
 

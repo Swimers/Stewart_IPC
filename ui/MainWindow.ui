@@ -96,7 +96,7 @@
     <item>
      <widget class="QTabWidget" name="tabWidget">
       <property name="currentIndex">
-       <number>0</number>
+       <number>2</number>
       </property>
       <widget class="QWidget" name="basicTab">
        <attribute name="title">
@@ -747,87 +747,202 @@
           <property name="title">
            <string>CSV 采集</string>
           </property>
-          <layout class="QHBoxLayout" name="collectLayout">
+          <layout class="QVBoxLayout" name="collectLayout">
            <item>
-            <widget class="QLineEdit" name="csvPathLineEdit">
-             <property name="placeholderText">
-              <string>留空则自动生成 CSV 文件</string>
-             </property>
-            </widget>
+            <layout class="QGridLayout" name="platformSourceLayout">
+             <item row="0" column="0">
+              <widget class="QCheckBox" name="lowerPlatformEnabledCheckBox">
+               <property name="text">
+                <string>下平台</string>
+               </property>
+               <property name="checked">
+                <bool>true</bool>
+               </property>
+              </widget>
+             </item>
+             <item row="0" column="1">
+              <widget class="QLabel" name="lowerPlatformIpLabel">
+               <property name="text">
+                <string>来源 IP</string>
+               </property>
+              </widget>
+             </item>
+             <item row="0" column="2">
+              <widget class="QLineEdit" name="lowerPlatformIpLineEdit">
+               <property name="text">
+                <string>192.168.31.88</string>
+               </property>
+              </widget>
+             </item>
+             <item row="0" column="3">
+              <widget class="QLabel" name="lowerPlatformPortLabel">
+               <property name="text">
+                <string>端口</string>
+               </property>
+              </widget>
+             </item>
+             <item row="0" column="4">
+              <widget class="QSpinBox" name="lowerPlatformPortSpinBox">
+               <property name="maximum">
+                <number>65535</number>
+               </property>
+               <property name="value">
+                <number>8080</number>
+               </property>
+              </widget>
+             </item>
+             <item row="0" column="5">
+              <widget class="QLineEdit" name="lowerCsvPathLineEdit">
+               <property name="placeholderText">
+                <string>下平台 CSV（留空自动生成）</string>
+               </property>
+              </widget>
+             </item>
+             <item row="0" column="6">
+              <widget class="QPushButton" name="browseLowerCsvButton">
+               <property name="text">
+                <string>选择</string>
+               </property>
+              </widget>
+             </item>
+             <item row="1" column="0">
+              <widget class="QCheckBox" name="upperPlatformEnabledCheckBox">
+               <property name="text">
+                <string>上平台</string>
+               </property>
+               <property name="checked">
+                <bool>true</bool>
+               </property>
+              </widget>
+             </item>
+             <item row="1" column="1">
+              <widget class="QLabel" name="upperPlatformIpLabel">
+               <property name="text">
+                <string>来源 IP</string>
+               </property>
+              </widget>
+             </item>
+             <item row="1" column="2">
+              <widget class="QLineEdit" name="upperPlatformIpLineEdit">
+               <property name="text">
+                <string>192.168.31.89</string>
+               </property>
+              </widget>
+             </item>
+             <item row="1" column="3">
+              <widget class="QLabel" name="upperPlatformPortLabel">
+               <property name="text">
+                <string>端口</string>
+               </property>
+              </widget>
+             </item>
+             <item row="1" column="4">
+              <widget class="QSpinBox" name="upperPlatformPortSpinBox">
+               <property name="maximum">
+                <number>65535</number>
+               </property>
+               <property name="value">
+                <number>8080</number>
+               </property>
+              </widget>
+             </item>
+             <item row="1" column="5">
+              <widget class="QLineEdit" name="upperCsvPathLineEdit">
+               <property name="placeholderText">
+                <string>上平台 CSV（留空自动生成）</string>
+               </property>
+              </widget>
+             </item>
+             <item row="1" column="6">
+              <widget class="QPushButton" name="browseUpperCsvButton">
+               <property name="text">
+                <string>选择</string>
+               </property>
+              </widget>
+             </item>
+            </layout>
            </item>
            <item>
-            <widget class="QPushButton" name="browseCsvButton">
-             <property name="text">
-              <string>选择</string>
-             </property>
-            </widget>
-           </item>
-           <item>
-            <widget class="QPushButton" name="startCollectButton">
-             <property name="text">
-              <string>开始采集</string>
-             </property>
-            </widget>
-           </item>
-           <item>
-            <widget class="QPushButton" name="stopCollectButton">
-             <property name="text">
-              <string>停止采集</string>
-             </property>
-            </widget>
-           </item>
-           <item>
-            <widget class="QCheckBox" name="logPeriodicCheckBox">
-             <property name="text">
-              <string>日志显示周期反馈</string>
-             </property>
-            </widget>
+            <layout class="QHBoxLayout" name="collectActionLayout">
+             <item>
+              <widget class="QPushButton" name="startCollectButton">
+               <property name="text">
+                <string>开始采集已启用平台</string>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QPushButton" name="stopCollectButton">
+               <property name="text">
+                <string>停止采集</string>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QCheckBox" name="logPeriodicCheckBox">
+               <property name="text">
+                <string>日志显示周期反馈</string>
+               </property>
+              </widget>
+             </item>
+            </layout>
            </item>
           </layout>
          </widget>
         </item>
         <item>
-         <widget class="QLabel" name="collectStatusLabel">
+         <widget class="QLabel" name="lowerCollectStatusLabel">
           <property name="text">
-           <string>未采集</string>
+           <string>下平台：未采集</string>
           </property>
          </widget>
         </item>
         <item>
-         <widget class="QTableWidget" name="legTable">
-          <property name="rowCount">
-           <number>6</number>
+         <widget class="QLabel" name="upperCollectStatusLabel">
+          <property name="text">
+           <string>上平台：未采集</string>
           </property>
-          <property name="columnCount">
-           <number>4</number>
-          </property>
-          <row/>
-          <row/>
-          <row/>
-          <row/>
-          <row/>
-          <row/>
-          <column>
-           <property name="text">
-            <string>腿号</string>
-           </property>
-          </column>
-          <column>
-           <property name="text">
-            <string>电机位置 P</string>
-           </property>
-          </column>
-          <column>
-           <property name="text">
-            <string>电机转矩 T</string>
-           </property>
-          </column>
-          <column>
-           <property name="text">
-            <string>腿长 L(mm)</string>
-           </property>
-          </column>
          </widget>
+        </item>
+        <item>
+         <layout class="QHBoxLayout" name="legTablesLayout">
+          <item>
+           <widget class="QGroupBox" name="lowerLegTableGroup">
+            <property name="title"><string>下平台周期反馈</string></property>
+            <layout class="QVBoxLayout" name="lowerLegTableLayout">
+             <item>
+              <widget class="QTableWidget" name="lowerLegTable">
+               <property name="rowCount"><number>6</number></property>
+               <property name="columnCount"><number>4</number></property>
+               <row/><row/><row/><row/><row/><row/>
+               <column><property name="text"><string>腿号</string></property></column>
+               <column><property name="text"><string>电机位置 P</string></property></column>
+               <column><property name="text"><string>电机转矩 T</string></property></column>
+               <column><property name="text"><string>腿长 L(mm)</string></property></column>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+          </item>
+          <item>
+           <widget class="QGroupBox" name="upperLegTableGroup">
+            <property name="title"><string>上平台周期反馈</string></property>
+            <layout class="QVBoxLayout" name="upperLegTableLayout">
+             <item>
+              <widget class="QTableWidget" name="upperLegTable">
+               <property name="rowCount"><number>6</number></property>
+               <property name="columnCount"><number>4</number></property>
+               <row/><row/><row/><row/><row/><row/>
+               <column><property name="text"><string>腿号</string></property></column>
+               <column><property name="text"><string>电机位置 P</string></property></column>
+               <column><property name="text"><string>电机转矩 T</string></property></column>
+               <column><property name="text"><string>腿长 L(mm)</string></property></column>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+          </item>
+         </layout>
         </item>
        </layout>
       </widget>

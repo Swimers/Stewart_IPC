@@ -38,7 +38,6 @@ public:
 private slots:
     void bindUdp();
     void closeUdp();
-    void chooseCsvPath();
     void startCollect();
     void stopCollect();
     void onDatagramReceived(const QByteArray& packet, const QHostAddress& sender, quint16 senderPort);
@@ -47,12 +46,23 @@ private slots:
     void onChartWindowChanged();
 
 private:
+    static constexpr int kPlatformCount = 2;
+    enum PlatformIndex {
+        LowerPlatform = 0,
+        UpperPlatform = 1,
+    };
+
     void setupConnections();
     void setupImuUi();
     void setupLegTable();
     void setupVisualization();
     bool ensureUdpBound();
     bool targetEndpoint(QHostAddress* host, quint16* port);
+    int platformForSender(const QHostAddress& sender, quint16 senderPort) const;
+    QString platformName(int platform) const;
+    void chooseCsvPath(int platform);
+    void updateCollectStatus(int platform, const QString& text);
+    void insertCollectionSeparator(const QString& label);
     void sendPacket(const QByteArray& packet, const QString& label);
     void sendCustomPacket();
     void sendFollow3();
@@ -68,12 +78,12 @@ private:
     void onImuSampleUpdated(int channel, const imu::ImuSample& sample);
     void appendLog(const QString& direction, const QString& message);
     void updateFeedbackView(const rwcontrol::Feedback& feedback, const QHostAddress& sender, quint16 senderPort);
-    void handlePeriodicFeedback(const rwcontrol::Feedback& feedback, bool updateUi);
-    void updateLegTable(const rwcontrol::Feedback& feedback, const QVector<double>& lengths);
+    void handlePeriodicFeedback(const rwcontrol::Feedback& feedback, bool updateUi, int platform);
+    void updateLegTable(int platform, const rwcontrol::Feedback& feedback, const QVector<double>& lengths);
     LegLengthParameters currentLegParameters() const;
-    QString defaultCsvPath() const;
+    QString defaultCsvPath(int platform) const;
     quint8 currentCommandFromCombo(const QString& text) const;
-    bool shouldUpdatePeriodicUi();
+    bool shouldUpdatePeriodicUi(int platform);
 
     Ui::MainWindow* ui = nullptr;
     UdpClient m_udp;
@@ -102,12 +112,12 @@ private:
     std::array<std::unique_ptr<imu::ImuSerialClient>, kImuChannelCount> m_imus;
     std::array<ImuChannelWidgets, kImuChannelCount> m_imuWidgets;
     std::array<ImuChannelState, kImuChannelCount> m_imuStates;
-    CsvRecorder m_recorder;
+    std::array<CsvRecorder, kPlatformCount> m_recorders;
     stewart::TargetState m_targetState;
     stewart::StewartGeometry m_geometry;
     std::unique_ptr<stewart::ForwardKinematics> m_fk;
     QElapsedTimer m_periodicUiClock;
-    QElapsedTimer m_collectStatusClock;
-    qint64 m_lastPeriodicUiMs = -1;
+    std::array<QElapsedTimer, kPlatformCount> m_collectStatusClocks;
+    std::array<qint64, kPlatformCount> m_lastPeriodicUiMs{{-1, -1}};
     QTimer m_imuUiTimer;
 };
