@@ -73,6 +73,8 @@ private:
     void sendFollow3();
     void sendFollow6();
     void sendSineMotion();
+    void sendRealtimeAxis();
+    void sendRealtimePose();
     void refreshImuPorts();
     void openImu(int channel);
     void closeImu(int channel);

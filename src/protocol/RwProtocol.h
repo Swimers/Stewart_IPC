@@ -40,7 +40,10 @@ QByteArray buildSafetyGrating(bool enabled);
 QByteArray buildAxisJog(quint8 axis, quint8 incrementMm, bool positive);
 QByteArray buildPoseJog(quint8 axis, quint8 positionIncrementMm, quint8 attitudeIncrementDeg, bool positive);
 
+// CMD=0x12. Six INT16 big-endian axis increments in Axis1..Axis6 order; mm.
 QByteArray buildRealtimeAxis(const QVector<qint16>& increments);
+// CMD=0x13. Six INT16 big-endian pose increments in X,Y,Z,A,B,C order.
+// X/Y/Z are mm; A/B/C are degrees.
 QByteArray buildRealtimePose(const QVector<qint16>& increments);
 QByteArray buildSineMotion(const QVector<float>& parameters);
 

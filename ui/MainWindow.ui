@@ -96,7 +96,7 @@
     <item>
      <widget class="QTabWidget" name="tabWidget">
       <property name="currentIndex">
-       <number>1</number>
+       <number>0</number>
       </property>
       <widget class="QWidget" name="basicTab">
        <attribute name="title">
@@ -319,6 +319,54 @@
                </property>
               </widget>
              </item>
+            </layout>
+           </widget>
+          </item>
+         </layout>
+        </item>
+        <item>
+         <layout class="QHBoxLayout" name="realtimePanelsLayout">
+          <item>
+           <widget class="QGroupBox" name="realtimeAxisGroup">
+            <property name="title">
+             <string>轴实时控制 CMD=0x12</string>
+            </property>
+            <layout class="QFormLayout" name="realtimeAxisLayout">
+             <item row="0" column="0"><widget class="QLabel" name="realtimeAxis1Label"><property name="text"><string>轴 1 增量 mm</string></property></widget></item>
+             <item row="0" column="1"><widget class="QSpinBox" name="realtimeAxis1SpinBox"><property name="minimum"><number>-32768</number></property><property name="maximum"><number>32767</number></property></widget></item>
+             <item row="1" column="0"><widget class="QLabel" name="realtimeAxis2Label"><property name="text"><string>轴 2 增量 mm</string></property></widget></item>
+             <item row="1" column="1"><widget class="QSpinBox" name="realtimeAxis2SpinBox"><property name="minimum"><number>-32768</number></property><property name="maximum"><number>32767</number></property></widget></item>
+             <item row="2" column="0"><widget class="QLabel" name="realtimeAxis3Label"><property name="text"><string>轴 3 增量 mm</string></property></widget></item>
+             <item row="2" column="1"><widget class="QSpinBox" name="realtimeAxis3SpinBox"><property name="minimum"><number>-32768</number></property><property name="maximum"><number>32767</number></property></widget></item>
+             <item row="3" column="0"><widget class="QLabel" name="realtimeAxis4Label"><property name="text"><string>轴 4 增量 mm</string></property></widget></item>
+             <item row="3" column="1"><widget class="QSpinBox" name="realtimeAxis4SpinBox"><property name="minimum"><number>-32768</number></property><property name="maximum"><number>32767</number></property></widget></item>
+             <item row="4" column="0"><widget class="QLabel" name="realtimeAxis5Label"><property name="text"><string>轴 5 增量 mm</string></property></widget></item>
+             <item row="4" column="1"><widget class="QSpinBox" name="realtimeAxis5SpinBox"><property name="minimum"><number>-32768</number></property><property name="maximum"><number>32767</number></property></widget></item>
+             <item row="5" column="0"><widget class="QLabel" name="realtimeAxis6Label"><property name="text"><string>轴 6 增量 mm</string></property></widget></item>
+             <item row="5" column="1"><widget class="QSpinBox" name="realtimeAxis6SpinBox"><property name="minimum"><number>-32768</number></property><property name="maximum"><number>32767</number></property></widget></item>
+             <item row="6" column="1"><widget class="QPushButton" name="realtimeAxisSendButton"><property name="text"><string>发送轴实时控制</string></property></widget></item>
+            </layout>
+           </widget>
+          </item>
+          <item>
+           <widget class="QGroupBox" name="realtimePoseGroup">
+            <property name="title">
+             <string>位姿实时控制 CMD=0x13</string>
+            </property>
+            <layout class="QFormLayout" name="realtimePoseLayout">
+             <item row="0" column="0"><widget class="QLabel" name="realtimePoseXLabel"><property name="text"><string>X 增量 mm</string></property></widget></item>
+             <item row="0" column="1"><widget class="QSpinBox" name="realtimePoseXSpinBox"><property name="minimum"><number>-32768</number></property><property name="maximum"><number>32767</number></property></widget></item>
+             <item row="1" column="0"><widget class="QLabel" name="realtimePoseYLabel"><property name="text"><string>Y 增量 mm</string></property></widget></item>
+             <item row="1" column="1"><widget class="QSpinBox" name="realtimePoseYSpinBox"><property name="minimum"><number>-32768</number></property><property name="maximum"><number>32767</number></property></widget></item>
+             <item row="2" column="0"><widget class="QLabel" name="realtimePoseZLabel"><property name="text"><string>Z 增量 mm</string></property></widget></item>
+             <item row="2" column="1"><widget class="QSpinBox" name="realtimePoseZSpinBox"><property name="minimum"><number>-32768</number></property><property name="maximum"><number>32767</number></property></widget></item>
+             <item row="3" column="0"><widget class="QLabel" name="realtimePoseALabel"><property name="text"><string>A 增量 deg</string></property></widget></item>
+             <item row="3" column="1"><widget class="QSpinBox" name="realtimePoseASpinBox"><property name="minimum"><number>-32768</number></property><property name="maximum"><number>32767</number></property></widget></item>
+             <item row="4" column="0"><widget class="QLabel" name="realtimePoseBLabel"><property name="text"><string>B 增量 deg</string></property></widget></item>
+             <item row="4" column="1"><widget class="QSpinBox" name="realtimePoseBSpinBox"><property name="minimum"><number>-32768</number></property><property name="maximum"><number>32767</number></property></widget></item>
+             <item row="5" column="0"><widget class="QLabel" name="realtimePoseCLabel"><property name="text"><string>C 增量 deg</string></property></widget></item>
+             <item row="5" column="1"><widget class="QSpinBox" name="realtimePoseCSpinBox"><property name="minimum"><number>-32768</number></property><property name="maximum"><number>32767</number></property></widget></item>
+             <item row="6" column="1"><widget class="QPushButton" name="realtimePoseSendButton"><property name="text"><string>发送位姿实时控制</string></property></widget></item>
             </layout>
            </widget>
           </item>
@@ -671,7 +719,10 @@
                 <enum>Qt::Horizontal</enum>
                </property>
                <property name="sizeHint" stdset="0">
-                <size><width>40</width><height>20</height></size>
+                <size>
+                 <width>40</width>
+                 <height>20</height>
+                </size>
                </property>
               </spacer>
              </item>
@@ -679,45 +730,501 @@
            </item>
            <item>
             <layout class="QGridLayout" name="sineMotionLayout">
-             <item row="0" column="0"><widget class="QLabel" name="sineAxisHeaderLabel"><property name="text"><string>自由度</string></property></widget></item>
-             <item row="0" column="1"><widget class="QLabel" name="sineAmplitudeHeaderLabel"><property name="text"><string>幅值 A</string></property></widget></item>
-             <item row="0" column="2"><widget class="QLabel" name="sinePeriodHeaderLabel"><property name="text"><string>T（周期/频率）</string></property></widget></item>
-             <item row="0" column="3"><widget class="QLabel" name="sinePhaseHeaderLabel"><property name="text"><string>相位 phi（按固件定义）</string></property></widget></item>
-             <item row="0" column="4"><widget class="QLabel" name="sineOffsetHeaderLabel"><property name="text"><string>偏置 B</string></property></widget></item>
-             <item row="1" column="0"><widget class="QLabel" name="sineZLabel"><property name="text"><string>Z（mm）</string></property></widget></item>
-             <item row="1" column="1"><widget class="QDoubleSpinBox" name="sineZAmplitudeSpinBox"><property name="decimals"><number>4</number></property><property name="minimum"><double>-100000.000000000000000</double></property><property name="maximum"><double>100000.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
-             <item row="1" column="2"><widget class="QDoubleSpinBox" name="sineZPeriodSpinBox"><property name="decimals"><number>4</number></property><property name="maximum"><double>100000.000000000000000</double></property><property name="value"><double>1.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
-             <item row="1" column="3"><widget class="QDoubleSpinBox" name="sineZPhaseSpinBox"><property name="decimals"><number>4</number></property><property name="minimum"><double>-360000.000000000000000</double></property><property name="maximum"><double>360000.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
-             <item row="1" column="4"><widget class="QDoubleSpinBox" name="sineZOffsetSpinBox"><property name="decimals"><number>4</number></property><property name="minimum"><double>-100000.000000000000000</double></property><property name="maximum"><double>100000.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
-             <item row="2" column="0"><widget class="QLabel" name="sineALabel"><property name="text"><string>A（deg）</string></property></widget></item>
-             <item row="2" column="1"><widget class="QDoubleSpinBox" name="sineAAmplitudeSpinBox"><property name="decimals"><number>4</number></property><property name="minimum"><double>-100000.000000000000000</double></property><property name="maximum"><double>100000.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
-             <item row="2" column="2"><widget class="QDoubleSpinBox" name="sineAPeriodSpinBox"><property name="decimals"><number>4</number></property><property name="maximum"><double>100000.000000000000000</double></property><property name="value"><double>1.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
-             <item row="2" column="3"><widget class="QDoubleSpinBox" name="sineAPhaseSpinBox"><property name="decimals"><number>4</number></property><property name="minimum"><double>-360000.000000000000000</double></property><property name="maximum"><double>360000.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
-             <item row="2" column="4"><widget class="QDoubleSpinBox" name="sineAOffsetSpinBox"><property name="decimals"><number>4</number></property><property name="minimum"><double>-100000.000000000000000</double></property><property name="maximum"><double>100000.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
-             <item row="3" column="0"><widget class="QLabel" name="sineBLabel"><property name="text"><string>B（deg）</string></property></widget></item>
-             <item row="3" column="1"><widget class="QDoubleSpinBox" name="sineBAmplitudeSpinBox"><property name="decimals"><number>4</number></property><property name="minimum"><double>-100000.000000000000000</double></property><property name="maximum"><double>100000.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
-             <item row="3" column="2"><widget class="QDoubleSpinBox" name="sineBPeriodSpinBox"><property name="decimals"><number>4</number></property><property name="maximum"><double>100000.000000000000000</double></property><property name="value"><double>1.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
-             <item row="3" column="3"><widget class="QDoubleSpinBox" name="sineBPhaseSpinBox"><property name="decimals"><number>4</number></property><property name="minimum"><double>-360000.000000000000000</double></property><property name="maximum"><double>360000.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
-             <item row="3" column="4"><widget class="QDoubleSpinBox" name="sineBOffsetSpinBox"><property name="decimals"><number>4</number></property><property name="minimum"><double>-100000.000000000000000</double></property><property name="maximum"><double>100000.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
-             <item row="4" column="0"><widget class="QLabel" name="sineCLabel"><property name="text"><string>C（deg）</string></property></widget></item>
-             <item row="4" column="1"><widget class="QDoubleSpinBox" name="sineCAmplitudeSpinBox"><property name="decimals"><number>4</number></property><property name="minimum"><double>-100000.000000000000000</double></property><property name="maximum"><double>100000.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
-             <item row="4" column="2"><widget class="QDoubleSpinBox" name="sineCPeriodSpinBox"><property name="decimals"><number>4</number></property><property name="maximum"><double>100000.000000000000000</double></property><property name="value"><double>1.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
-             <item row="4" column="3"><widget class="QDoubleSpinBox" name="sineCPhaseSpinBox"><property name="decimals"><number>4</number></property><property name="minimum"><double>-360000.000000000000000</double></property><property name="maximum"><double>360000.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
-             <item row="4" column="4"><widget class="QDoubleSpinBox" name="sineCOffsetSpinBox"><property name="decimals"><number>4</number></property><property name="minimum"><double>-100000.000000000000000</double></property><property name="maximum"><double>100000.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
-             <item row="5" column="0"><widget class="QLabel" name="sineXLabel"><property name="text"><string>X（mm）</string></property></widget></item>
-             <item row="5" column="1"><widget class="QDoubleSpinBox" name="sineXAmplitudeSpinBox"><property name="decimals"><number>4</number></property><property name="minimum"><double>-100000.000000000000000</double></property><property name="maximum"><double>100000.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
-             <item row="5" column="2"><widget class="QDoubleSpinBox" name="sineXPeriodSpinBox"><property name="decimals"><number>4</number></property><property name="maximum"><double>100000.000000000000000</double></property><property name="value"><double>1.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
-             <item row="5" column="3"><widget class="QDoubleSpinBox" name="sineXPhaseSpinBox"><property name="decimals"><number>4</number></property><property name="minimum"><double>-360000.000000000000000</double></property><property name="maximum"><double>360000.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
-             <item row="5" column="4"><widget class="QDoubleSpinBox" name="sineXOffsetSpinBox"><property name="decimals"><number>4</number></property><property name="minimum"><double>-100000.000000000000000</double></property><property name="maximum"><double>100000.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
-             <item row="6" column="0"><widget class="QLabel" name="sineYLabel"><property name="text"><string>Y（mm）</string></property></widget></item>
-             <item row="6" column="1"><widget class="QDoubleSpinBox" name="sineYAmplitudeSpinBox"><property name="decimals"><number>4</number></property><property name="minimum"><double>-100000.000000000000000</double></property><property name="maximum"><double>100000.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
-             <item row="6" column="2"><widget class="QDoubleSpinBox" name="sineYPeriodSpinBox"><property name="decimals"><number>4</number></property><property name="maximum"><double>100000.000000000000000</double></property><property name="value"><double>1.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
-             <item row="6" column="3"><widget class="QDoubleSpinBox" name="sineYPhaseSpinBox"><property name="decimals"><number>4</number></property><property name="minimum"><double>-360000.000000000000000</double></property><property name="maximum"><double>360000.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
-             <item row="6" column="4"><widget class="QDoubleSpinBox" name="sineYOffsetSpinBox"><property name="decimals"><number>4</number></property><property name="minimum"><double>-100000.000000000000000</double></property><property name="maximum"><double>100000.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
-             <item row="7" column="0"><widget class="QLabel" name="sineTimeLabel"><property name="text"><string>时间参数 t</string></property></widget></item>
-             <item row="7" column="1"><widget class="QDoubleSpinBox" name="sineTimeSpinBox"><property name="decimals"><number>4</number></property><property name="maximum"><double>100000.000000000000000</double></property><property name="singleStep"><double>0.100000000000000</double></property></widget></item>
-             <item row="7" column="2" colspan="2"><widget class="QLabel" name="sineFirmwareHintLabel"><property name="text"><string>T 和相位单位请按固件定义填写</string></property></widget></item>
-             <item row="7" column="4"><widget class="QPushButton" name="sineMotionSendButton"><property name="text"><string>发送周期/简谐运动</string></property></widget></item>
+             <item row="0" column="0">
+              <widget class="QLabel" name="sineAxisHeaderLabel">
+               <property name="text">
+                <string>自由度</string>
+               </property>
+              </widget>
+             </item>
+             <item row="0" column="1">
+              <widget class="QLabel" name="sineAmplitudeHeaderLabel">
+               <property name="text">
+                <string>幅值 A</string>
+               </property>
+              </widget>
+             </item>
+             <item row="0" column="2">
+              <widget class="QLabel" name="sinePeriodHeaderLabel">
+               <property name="text">
+                <string>T（周期/频率）</string>
+               </property>
+              </widget>
+             </item>
+             <item row="0" column="3">
+              <widget class="QLabel" name="sinePhaseHeaderLabel">
+               <property name="text">
+                <string>相位 phi（按固件定义）</string>
+               </property>
+              </widget>
+             </item>
+             <item row="0" column="4">
+              <widget class="QLabel" name="sineOffsetHeaderLabel">
+               <property name="text">
+                <string>偏置 B</string>
+               </property>
+              </widget>
+             </item>
+             <item row="1" column="0">
+              <widget class="QLabel" name="sineZLabel">
+               <property name="text">
+                <string>Z（mm）</string>
+               </property>
+              </widget>
+             </item>
+             <item row="1" column="1">
+              <widget class="QDoubleSpinBox" name="sineZAmplitudeSpinBox">
+               <property name="decimals">
+                <number>4</number>
+               </property>
+               <property name="minimum">
+                <double>-100000.000000000000000</double>
+               </property>
+               <property name="maximum">
+                <double>100000.000000000000000</double>
+               </property>
+               <property name="singleStep">
+                <double>0.100000000000000</double>
+               </property>
+              </widget>
+             </item>
+             <item row="1" column="2">
+              <widget class="QDoubleSpinBox" name="sineZPeriodSpinBox">
+               <property name="decimals">
+                <number>4</number>
+               </property>
+               <property name="maximum">
+                <double>100000.000000000000000</double>
+               </property>
+               <property name="singleStep">
+                <double>0.100000000000000</double>
+               </property>
+               <property name="value">
+                <double>1.000000000000000</double>
+               </property>
+              </widget>
+             </item>
+             <item row="1" column="3">
+              <widget class="QDoubleSpinBox" name="sineZPhaseSpinBox">
+               <property name="decimals">
+                <number>4</number>
+               </property>
+               <property name="minimum">
+                <double>-360000.000000000000000</double>
+               </property>
+               <property name="maximum">
+                <double>360000.000000000000000</double>
+               </property>
+               <property name="singleStep">
+                <double>0.100000000000000</double>
+               </property>
+              </widget>
+             </item>
+             <item row="1" column="4">
+              <widget class="QDoubleSpinBox" name="sineZOffsetSpinBox">
+               <property name="decimals">
+                <number>4</number>
+               </property>
+               <property name="minimum">
+                <double>-100000.000000000000000</double>
+               </property>
+               <property name="maximum">
+                <double>100000.000000000000000</double>
+               </property>
+               <property name="singleStep">
+                <double>0.100000000000000</double>
+               </property>
+              </widget>
+             </item>
+             <item row="2" column="0">
+              <widget class="QLabel" name="sineALabel">
+               <property name="text">
+                <string>A（deg）</string>
+               </property>
+              </widget>
+             </item>
+             <item row="2" column="1">
+              <widget class="QDoubleSpinBox" name="sineAAmplitudeSpinBox">
+               <property name="decimals">
+                <number>4</number>
+               </property>
+               <property name="minimum">
+                <double>-100000.000000000000000</double>
+               </property>
+               <property name="maximum">
+                <double>100000.000000000000000</double>
+               </property>
+               <property name="singleStep">
+                <double>0.100000000000000</double>
+               </property>
+              </widget>
+             </item>
+             <item row="2" column="2">
+              <widget class="QDoubleSpinBox" name="sineAPeriodSpinBox">
+               <property name="decimals">
+                <number>4</number>
+               </property>
+               <property name="maximum">
+                <double>100000.000000000000000</double>
+               </property>
+               <property name="singleStep">
+                <double>0.100000000000000</double>
+               </property>
+               <property name="value">
+                <double>1.000000000000000</double>
+               </property>
+              </widget>
+             </item>
+             <item row="2" column="3">
+              <widget class="QDoubleSpinBox" name="sineAPhaseSpinBox">
+               <property name="decimals">
+                <number>4</number>
+               </property>
+               <property name="minimum">
+                <double>-360000.000000000000000</double>
+               </property>
+               <property name="maximum">
+                <double>360000.000000000000000</double>
+               </property>
+               <property name="singleStep">
+                <double>0.100000000000000</double>
+               </property>
+              </widget>
+             </item>
+             <item row="2" column="4">
+              <widget class="QDoubleSpinBox" name="sineAOffsetSpinBox">
+               <property name="decimals">
+                <number>4</number>
+               </property>
+               <property name="minimum">
+                <double>-100000.000000000000000</double>
+               </property>
+               <property name="maximum">
+                <double>100000.000000000000000</double>
+               </property>
+               <property name="singleStep">
+                <double>0.100000000000000</double>
+               </property>
+              </widget>
+             </item>
+             <item row="3" column="0">
+              <widget class="QLabel" name="sineBLabel">
+               <property name="text">
+                <string>B（deg）</string>
+               </property>
+              </widget>
+             </item>
+             <item row="3" column="1">
+              <widget class="QDoubleSpinBox" name="sineBAmplitudeSpinBox">
+               <property name="decimals">
+                <number>4</number>
+               </property>
+               <property name="minimum">
+                <double>-100000.000000000000000</double>
+               </property>
+               <property name="maximum">
+                <double>100000.000000000000000</double>
+               </property>
+               <property name="singleStep">
+                <double>0.100000000000000</double>
+               </property>
+              </widget>
+             </item>
+             <item row="3" column="2">
+              <widget class="QDoubleSpinBox" name="sineBPeriodSpinBox">
+               <property name="decimals">
+                <number>4</number>
+               </property>
+               <property name="maximum">
+                <double>100000.000000000000000</double>
+               </property>
+               <property name="singleStep">
+                <double>0.100000000000000</double>
+               </property>
+               <property name="value">
+                <double>1.000000000000000</double>
+               </property>
+              </widget>
+             </item>
+             <item row="3" column="3">
+              <widget class="QDoubleSpinBox" name="sineBPhaseSpinBox">
+               <property name="decimals">
+                <number>4</number>
+               </property>
+               <property name="minimum">
+                <double>-360000.000000000000000</double>
+               </property>
+               <property name="maximum">
+                <double>360000.000000000000000</double>
+               </property>
+               <property name="singleStep">
+                <double>0.100000000000000</double>
+               </property>
+              </widget>
+             </item>
+             <item row="3" column="4">
+              <widget class="QDoubleSpinBox" name="sineBOffsetSpinBox">
+               <property name="decimals">
+                <number>4</number>
+               </property>
+               <property name="minimum">
+                <double>-100000.000000000000000</double>
+               </property>
+               <property name="maximum">
+                <double>100000.000000000000000</double>
+               </property>
+               <property name="singleStep">
+                <double>0.100000000000000</double>
+               </property>
+              </widget>
+             </item>
+             <item row="4" column="0">
+              <widget class="QLabel" name="sineCLabel">
+               <property name="text">
+                <string>C（deg）</string>
+               </property>
+              </widget>
+             </item>
+             <item row="4" column="1">
+              <widget class="QDoubleSpinBox" name="sineCAmplitudeSpinBox">
+               <property name="decimals">
+                <number>4</number>
+               </property>
+               <property name="minimum">
+                <double>-100000.000000000000000</double>
+               </property>
+               <property name="maximum">
+                <double>100000.000000000000000</double>
+               </property>
+               <property name="singleStep">
+                <double>0.100000000000000</double>
+               </property>
+              </widget>
+             </item>
+             <item row="4" column="2">
+              <widget class="QDoubleSpinBox" name="sineCPeriodSpinBox">
+               <property name="decimals">
+                <number>4</number>
+               </property>
+               <property name="maximum">
+                <double>100000.000000000000000</double>
+               </property>
+               <property name="singleStep">
+                <double>0.100000000000000</double>
+               </property>
+               <property name="value">
+                <double>1.000000000000000</double>
+               </property>
+              </widget>
+             </item>
+             <item row="4" column="3">
+              <widget class="QDoubleSpinBox" name="sineCPhaseSpinBox">
+               <property name="decimals">
+                <number>4</number>
+               </property>
+               <property name="minimum">
+                <double>-360000.000000000000000</double>
+               </property>
+               <property name="maximum">
+                <double>360000.000000000000000</double>
+               </property>
+               <property name="singleStep">
+                <double>0.100000000000000</double>
+               </property>
+              </widget>
+             </item>
+             <item row="4" column="4">
+              <widget class="QDoubleSpinBox" name="sineCOffsetSpinBox">
+               <property name="decimals">
+                <number>4</number>
+               </property>
+               <property name="minimum">
+                <double>-100000.000000000000000</double>
+               </property>
+               <property name="maximum">
+                <double>100000.000000000000000</double>
+               </property>
+               <property name="singleStep">
+                <double>0.100000000000000</double>
+               </property>
+              </widget>
+             </item>
+             <item row="5" column="0">
+              <widget class="QLabel" name="sineXLabel">
+               <property name="text">
+                <string>X（mm）</string>
+               </property>
+              </widget>
+             </item>
+             <item row="5" column="1">
+              <widget class="QDoubleSpinBox" name="sineXAmplitudeSpinBox">
+               <property name="decimals">
+                <number>4</number>
+               </property>
+               <property name="minimum">
+                <double>-100000.000000000000000</double>
+               </property>
+               <property name="maximum">
+                <double>100000.000000000000000</double>
+               </property>
+               <property name="singleStep">
+                <double>0.100000000000000</double>
+               </property>
+              </widget>
+             </item>
+             <item row="5" column="2">
+              <widget class="QDoubleSpinBox" name="sineXPeriodSpinBox">
+               <property name="decimals">
+                <number>4</number>
+               </property>
+               <property name="maximum">
+                <double>100000.000000000000000</double>
+               </property>
+               <property name="singleStep">
+                <double>0.100000000000000</double>
+               </property>
+               <property name="value">
+                <double>1.000000000000000</double>
+               </property>
+              </widget>
+             </item>
+             <item row="5" column="3">
+              <widget class="QDoubleSpinBox" name="sineXPhaseSpinBox">
+               <property name="decimals">
+                <number>4</number>
+               </property>
+               <property name="minimum">
+                <double>-360000.000000000000000</double>
+               </property>
+               <property name="maximum">
+                <double>360000.000000000000000</double>
+               </property>
+               <property name="singleStep">
+                <double>0.100000000000000</double>
+               </property>
+              </widget>
+             </item>
+             <item row="5" column="4">
+              <widget class="QDoubleSpinBox" name="sineXOffsetSpinBox">
+               <property name="decimals">
+                <number>4</number>
+               </property>
+               <property name="minimum">
+                <double>-100000.000000000000000</double>
+               </property>
+               <property name="maximum">
+                <double>100000.000000000000000</double>
+               </property>
+               <property name="singleStep">
+                <double>0.100000000000000</double>
+               </property>
+              </widget>
+             </item>
+             <item row="6" column="0">
+              <widget class="QLabel" name="sineYLabel">
+               <property name="text">
+                <string>Y（mm）</string>
+               </property>
+              </widget>
+             </item>
+             <item row="6" column="1">
+              <widget class="QDoubleSpinBox" name="sineYAmplitudeSpinBox">
+               <property name="decimals">
+                <number>4</number>
+               </property>
+               <property name="minimum">
+                <double>-100000.000000000000000</double>
+               </property>
+               <property name="maximum">
+                <double>100000.000000000000000</double>
+               </property>
+               <property name="singleStep">
+                <double>0.100000000000000</double>
+               </property>
+              </widget>
+             </item>
+             <item row="6" column="2">
+              <widget class="QDoubleSpinBox" name="sineYPeriodSpinBox">
+               <property name="decimals">
+                <number>4</number>
+               </property>
+               <property name="maximum">
+                <double>100000.000000000000000</double>
+               </property>
+               <property name="singleStep">
+                <double>0.100000000000000</double>
+               </property>
+               <property name="value">
+                <double>1.000000000000000</double>
+               </property>
+              </widget>
+             </item>
+             <item row="6" column="3">
+              <widget class="QDoubleSpinBox" name="sineYPhaseSpinBox">
+               <property name="decimals">
+                <number>4</number>
+               </property>
+               <property name="minimum">
+                <double>-360000.000000000000000</double>
+               </property>
+               <property name="maximum">
+                <double>360000.000000000000000</double>
+               </property>
+               <property name="singleStep">
+                <double>0.100000000000000</double>
+               </property>
+              </widget>
+             </item>
+             <item row="6" column="4">
+              <widget class="QDoubleSpinBox" name="sineYOffsetSpinBox">
+               <property name="decimals">
+                <number>4</number>
+               </property>
+               <property name="minimum">
+                <double>-100000.000000000000000</double>
+               </property>
+               <property name="maximum">
+                <double>100000.000000000000000</double>
+               </property>
+               <property name="singleStep">
+                <double>0.100000000000000</double>
+               </property>
+              </widget>
+             </item>
+             <item row="7" column="0">
+              <widget class="QLabel" name="sineTimeLabel">
+               <property name="text">
+                <string>时间参数 t</string>
+               </property>
+              </widget>
+             </item>
+             <item row="7" column="1">
+              <widget class="QDoubleSpinBox" name="sineTimeSpinBox">
+               <property name="decimals">
+                <number>4</number>
+               </property>
+               <property name="maximum">
+                <double>100000.000000000000000</double>
+               </property>
+               <property name="singleStep">
+                <double>0.100000000000000</double>
+               </property>
+              </widget>
+             </item>
+             <item row="7" column="2" colspan="2">
+              <widget class="QLabel" name="sineFirmwareHintLabel">
+               <property name="text">
+                <string>T 和相位单位请按固件定义填写</string>
+               </property>
+              </widget>
+             </item>
+             <item row="7" column="4">
+              <widget class="QPushButton" name="sineMotionSendButton">
+               <property name="text">
+                <string>发送周期/简谐运动</string>
+               </property>
+              </widget>
+             </item>
             </layout>
            </item>
           </layout>

@@ -385,6 +385,8 @@ void MainWindow::setupConnections()
     connect(ui->f3SendButton, &QPushButton::clicked, this, &MainWindow::sendFollow3);
     connect(ui->f6SendButton, &QPushButton::clicked, this, &MainWindow::sendFollow6);
     connect(ui->sineMotionSendButton, &QPushButton::clicked, this, &MainWindow::sendSineMotion);
+    connect(ui->realtimeAxisSendButton, &QPushButton::clicked, this, &MainWindow::sendRealtimeAxis);
+    connect(ui->realtimePoseSendButton, &QPushButton::clicked, this, &MainWindow::sendRealtimePose);
     connect(ui->sinePresetCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, &MainWindow::applySineMotionPreset);
     connect(ui->sendCustomButton, &QPushButton::clicked, this, &MainWindow::sendCustomPacket);
@@ -729,6 +731,32 @@ void MainWindow::sendSineMotion()
     parameters << static_cast<float>(ui->sineTimeSpinBox->value());
     sendPacket(rwcontrol::buildSineMotion(parameters), QStringLiteral("SINE_MOTION CMD=0x16"));
     insertCollectionSeparator(QStringLiteral("SINE_MOTION CMD=0x16"));
+}
+
+void MainWindow::sendRealtimeAxis()
+{
+    const QVector<qint16> increments = {
+        static_cast<qint16>(ui->realtimeAxis1SpinBox->value()),
+        static_cast<qint16>(ui->realtimeAxis2SpinBox->value()),
+        static_cast<qint16>(ui->realtimeAxis3SpinBox->value()),
+        static_cast<qint16>(ui->realtimeAxis4SpinBox->value()),
+        static_cast<qint16>(ui->realtimeAxis5SpinBox->value()),
+        static_cast<qint16>(ui->realtimeAxis6SpinBox->value()),
+    };
+    sendPacket(rwcontrol::buildRealtimeAxis(increments), QStringLiteral("REALTIME_AXIS CMD=0x12"));
+}
+
+void MainWindow::sendRealtimePose()
+{
+    const QVector<qint16> increments = {
+        static_cast<qint16>(ui->realtimePoseXSpinBox->value()),
+        static_cast<qint16>(ui->realtimePoseYSpinBox->value()),
+        static_cast<qint16>(ui->realtimePoseZSpinBox->value()),
+        static_cast<qint16>(ui->realtimePoseASpinBox->value()),
+        static_cast<qint16>(ui->realtimePoseBSpinBox->value()),
+        static_cast<qint16>(ui->realtimePoseCSpinBox->value()),
+    };
+    sendPacket(rwcontrol::buildRealtimePose(increments), QStringLiteral("REALTIME_POSE CMD=0x13"));
 }
 
 QString MainWindow::platformName(int platform) const

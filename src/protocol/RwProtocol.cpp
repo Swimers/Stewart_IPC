@@ -181,7 +181,7 @@ QByteArray buildRealtimeAxis(const QVector<qint16>& increments)
     QByteArray packet;
     packet.reserve(16);
     appendU8(packet, kFrameHead);
-    appendU8(packet, 0x13);
+    appendU8(packet, 0x12);
     for (int index = 0; index < 6; ++index) {
         appendI16BE(packet, index < increments.size() ? increments[index] : 0);
     }
@@ -193,7 +193,7 @@ QByteArray buildRealtimePose(const QVector<qint16>& increments)
     QByteArray packet;
     packet.reserve(16);
     appendU8(packet, kFrameHead);
-    appendU8(packet, 0x12);
+    appendU8(packet, 0x13);
     for (int index = 0; index < 6; ++index) {
         appendI16BE(packet, index < increments.size() ? increments[index] : 0);
     }
@@ -287,9 +287,9 @@ QString commandName(quint8 cmd)
     case 0x11:
         return "\u4F4D\u59FF\u70B9\u52A8\u63A7\u5236";
     case 0x12:
-        return "\u4F4D\u59FF\u5B9E\u65F6\u63A7\u5236";
-    case 0x13:
         return "\u8F74\u5B9E\u65F6\u63A7\u5236";
+    case 0x13:
+        return "\u4F4D\u59FF\u5B9E\u65F6\u63A7\u5236";
     case 0x16:
         return "\u5468\u671F\u8FD0\u52A8\u63A7\u5236";
     case 0x17:
