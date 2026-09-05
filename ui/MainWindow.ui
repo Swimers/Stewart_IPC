@@ -96,7 +96,7 @@
     <item>
      <widget class="QTabWidget" name="tabWidget">
       <property name="currentIndex">
-       <number>0</number>
+       <number>1</number>
       </property>
       <widget class="QWidget" name="basicTab">
        <attribute name="title">
@@ -332,19 +332,115 @@
              <string>轴实时控制 CMD=0x12</string>
             </property>
             <layout class="QFormLayout" name="realtimeAxisLayout">
-             <item row="0" column="0"><widget class="QLabel" name="realtimeAxis1Label"><property name="text"><string>轴 1 增量 mm</string></property></widget></item>
-             <item row="0" column="1"><widget class="QSpinBox" name="realtimeAxis1SpinBox"><property name="minimum"><number>-32768</number></property><property name="maximum"><number>32767</number></property></widget></item>
-             <item row="1" column="0"><widget class="QLabel" name="realtimeAxis2Label"><property name="text"><string>轴 2 增量 mm</string></property></widget></item>
-             <item row="1" column="1"><widget class="QSpinBox" name="realtimeAxis2SpinBox"><property name="minimum"><number>-32768</number></property><property name="maximum"><number>32767</number></property></widget></item>
-             <item row="2" column="0"><widget class="QLabel" name="realtimeAxis3Label"><property name="text"><string>轴 3 增量 mm</string></property></widget></item>
-             <item row="2" column="1"><widget class="QSpinBox" name="realtimeAxis3SpinBox"><property name="minimum"><number>-32768</number></property><property name="maximum"><number>32767</number></property></widget></item>
-             <item row="3" column="0"><widget class="QLabel" name="realtimeAxis4Label"><property name="text"><string>轴 4 增量 mm</string></property></widget></item>
-             <item row="3" column="1"><widget class="QSpinBox" name="realtimeAxis4SpinBox"><property name="minimum"><number>-32768</number></property><property name="maximum"><number>32767</number></property></widget></item>
-             <item row="4" column="0"><widget class="QLabel" name="realtimeAxis5Label"><property name="text"><string>轴 5 增量 mm</string></property></widget></item>
-             <item row="4" column="1"><widget class="QSpinBox" name="realtimeAxis5SpinBox"><property name="minimum"><number>-32768</number></property><property name="maximum"><number>32767</number></property></widget></item>
-             <item row="5" column="0"><widget class="QLabel" name="realtimeAxis6Label"><property name="text"><string>轴 6 增量 mm</string></property></widget></item>
-             <item row="5" column="1"><widget class="QSpinBox" name="realtimeAxis6SpinBox"><property name="minimum"><number>-32768</number></property><property name="maximum"><number>32767</number></property></widget></item>
-             <item row="6" column="1"><widget class="QPushButton" name="realtimeAxisSendButton"><property name="text"><string>发送轴实时控制</string></property></widget></item>
+             <item row="0" column="0">
+              <widget class="QLabel" name="realtimeAxis1Label">
+               <property name="text">
+                <string>轴 1 增量 mm</string>
+               </property>
+              </widget>
+             </item>
+             <item row="0" column="1">
+              <widget class="QSpinBox" name="realtimeAxis1SpinBox">
+               <property name="minimum">
+                <number>-32768</number>
+               </property>
+               <property name="maximum">
+                <number>32767</number>
+               </property>
+              </widget>
+             </item>
+             <item row="1" column="0">
+              <widget class="QLabel" name="realtimeAxis2Label">
+               <property name="text">
+                <string>轴 2 增量 mm</string>
+               </property>
+              </widget>
+             </item>
+             <item row="1" column="1">
+              <widget class="QSpinBox" name="realtimeAxis2SpinBox">
+               <property name="minimum">
+                <number>-32768</number>
+               </property>
+               <property name="maximum">
+                <number>32767</number>
+               </property>
+              </widget>
+             </item>
+             <item row="2" column="0">
+              <widget class="QLabel" name="realtimeAxis3Label">
+               <property name="text">
+                <string>轴 3 增量 mm</string>
+               </property>
+              </widget>
+             </item>
+             <item row="2" column="1">
+              <widget class="QSpinBox" name="realtimeAxis3SpinBox">
+               <property name="minimum">
+                <number>-32768</number>
+               </property>
+               <property name="maximum">
+                <number>32767</number>
+               </property>
+              </widget>
+             </item>
+             <item row="3" column="0">
+              <widget class="QLabel" name="realtimeAxis4Label">
+               <property name="text">
+                <string>轴 4 增量 mm</string>
+               </property>
+              </widget>
+             </item>
+             <item row="3" column="1">
+              <widget class="QSpinBox" name="realtimeAxis4SpinBox">
+               <property name="minimum">
+                <number>-32768</number>
+               </property>
+               <property name="maximum">
+                <number>32767</number>
+               </property>
+              </widget>
+             </item>
+             <item row="4" column="0">
+              <widget class="QLabel" name="realtimeAxis5Label">
+               <property name="text">
+                <string>轴 5 增量 mm</string>
+               </property>
+              </widget>
+             </item>
+             <item row="4" column="1">
+              <widget class="QSpinBox" name="realtimeAxis5SpinBox">
+               <property name="minimum">
+                <number>-32768</number>
+               </property>
+               <property name="maximum">
+                <number>32767</number>
+               </property>
+              </widget>
+             </item>
+             <item row="5" column="0">
+              <widget class="QLabel" name="realtimeAxis6Label">
+               <property name="text">
+                <string>轴 6 增量 mm</string>
+               </property>
+              </widget>
+             </item>
+             <item row="5" column="1">
+              <widget class="QSpinBox" name="realtimeAxis6SpinBox">
+               <property name="minimum">
+                <number>-32768</number>
+               </property>
+               <property name="maximum">
+                <number>32767</number>
+               </property>
+              </widget>
+             </item>
+             <item row="6" column="1">
+              <widget class="QPushButton" name="realtimeAxisSendButton">
+               <property name="text">
+                <string>发送轴实时控制</string>
+               </property>
+              </widget>
+             </item>
             </layout>
            </widget>
           </item>
@@ -354,19 +450,115 @@
              <string>位姿实时控制 CMD=0x13</string>
             </property>
             <layout class="QFormLayout" name="realtimePoseLayout">
-             <item row="0" column="0"><widget class="QLabel" name="realtimePoseXLabel"><property name="text"><string>X 增量 mm</string></property></widget></item>
-             <item row="0" column="1"><widget class="QSpinBox" name="realtimePoseXSpinBox"><property name="minimum"><number>-32768</number></property><property name="maximum"><number>32767</number></property></widget></item>
-             <item row="1" column="0"><widget class="QLabel" name="realtimePoseYLabel"><property name="text"><string>Y 增量 mm</string></property></widget></item>
-             <item row="1" column="1"><widget class="QSpinBox" name="realtimePoseYSpinBox"><property name="minimum"><number>-32768</number></property><property name="maximum"><number>32767</number></property></widget></item>
-             <item row="2" column="0"><widget class="QLabel" name="realtimePoseZLabel"><property name="text"><string>Z 增量 mm</string></property></widget></item>
-             <item row="2" column="1"><widget class="QSpinBox" name="realtimePoseZSpinBox"><property name="minimum"><number>-32768</number></property><property name="maximum"><number>32767</number></property></widget></item>
-             <item row="3" column="0"><widget class="QLabel" name="realtimePoseALabel"><property name="text"><string>A 增量 deg</string></property></widget></item>
-             <item row="3" column="1"><widget class="QSpinBox" name="realtimePoseASpinBox"><property name="minimum"><number>-32768</number></property><property name="maximum"><number>32767</number></property></widget></item>
-             <item row="4" column="0"><widget class="QLabel" name="realtimePoseBLabel"><property name="text"><string>B 增量 deg</string></property></widget></item>
-             <item row="4" column="1"><widget class="QSpinBox" name="realtimePoseBSpinBox"><property name="minimum"><number>-32768</number></property><property name="maximum"><number>32767</number></property></widget></item>
-             <item row="5" column="0"><widget class="QLabel" name="realtimePoseCLabel"><property name="text"><string>C 增量 deg</string></property></widget></item>
-             <item row="5" column="1"><widget class="QSpinBox" name="realtimePoseCSpinBox"><property name="minimum"><number>-32768</number></property><property name="maximum"><number>32767</number></property></widget></item>
-             <item row="6" column="1"><widget class="QPushButton" name="realtimePoseSendButton"><property name="text"><string>发送位姿实时控制</string></property></widget></item>
+             <item row="0" column="0">
+              <widget class="QLabel" name="realtimePoseXLabel">
+               <property name="text">
+                <string>X 增量 mm</string>
+               </property>
+              </widget>
+             </item>
+             <item row="0" column="1">
+              <widget class="QSpinBox" name="realtimePoseXSpinBox">
+               <property name="minimum">
+                <number>-32768</number>
+               </property>
+               <property name="maximum">
+                <number>32767</number>
+               </property>
+              </widget>
+             </item>
+             <item row="1" column="0">
+              <widget class="QLabel" name="realtimePoseYLabel">
+               <property name="text">
+                <string>Y 增量 mm</string>
+               </property>
+              </widget>
+             </item>
+             <item row="1" column="1">
+              <widget class="QSpinBox" name="realtimePoseYSpinBox">
+               <property name="minimum">
+                <number>-32768</number>
+               </property>
+               <property name="maximum">
+                <number>32767</number>
+               </property>
+              </widget>
+             </item>
+             <item row="2" column="0">
+              <widget class="QLabel" name="realtimePoseZLabel">
+               <property name="text">
+                <string>Z 增量 mm</string>
+               </property>
+              </widget>
+             </item>
+             <item row="2" column="1">
+              <widget class="QSpinBox" name="realtimePoseZSpinBox">
+               <property name="minimum">
+                <number>-32768</number>
+               </property>
+               <property name="maximum">
+                <number>32767</number>
+               </property>
+              </widget>
+             </item>
+             <item row="3" column="0">
+              <widget class="QLabel" name="realtimePoseALabel">
+               <property name="text">
+                <string>A 增量 deg</string>
+               </property>
+              </widget>
+             </item>
+             <item row="3" column="1">
+              <widget class="QSpinBox" name="realtimePoseASpinBox">
+               <property name="minimum">
+                <number>-32768</number>
+               </property>
+               <property name="maximum">
+                <number>32767</number>
+               </property>
+              </widget>
+             </item>
+             <item row="4" column="0">
+              <widget class="QLabel" name="realtimePoseBLabel">
+               <property name="text">
+                <string>B 增量 deg</string>
+               </property>
+              </widget>
+             </item>
+             <item row="4" column="1">
+              <widget class="QSpinBox" name="realtimePoseBSpinBox">
+               <property name="minimum">
+                <number>-32768</number>
+               </property>
+               <property name="maximum">
+                <number>32767</number>
+               </property>
+              </widget>
+             </item>
+             <item row="5" column="0">
+              <widget class="QLabel" name="realtimePoseCLabel">
+               <property name="text">
+                <string>C 增量 deg</string>
+               </property>
+              </widget>
+             </item>
+             <item row="5" column="1">
+              <widget class="QSpinBox" name="realtimePoseCSpinBox">
+               <property name="minimum">
+                <number>-32768</number>
+               </property>
+               <property name="maximum">
+                <number>32767</number>
+               </property>
+              </widget>
+             </item>
+             <item row="6" column="1">
+              <widget class="QPushButton" name="realtimePoseSendButton">
+               <property name="text">
+                <string>发送位姿实时控制</string>
+               </property>
+              </widget>
+             </item>
             </layout>
            </widget>
           </item>
