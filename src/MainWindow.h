@@ -11,6 +11,7 @@
 #include <memory>
 
 #include "chart/TimeSeriesChart.h"
+#include "compensation/PoseCompensator.h"
 #include "data/CsvRecorder.h"
 #include "data/LegLengthCalculator.h"
 #include "data/TargetState.h"
@@ -58,6 +59,8 @@ private:
     void setupConnections();
     void setupImuUi();
     void setupLegTable();
+    void setupCompensationUi();
+    void loadCompensationModelList();
     void setupVisualization();
     void loadSineMotionPresets();
     void applySineMotionPreset(int comboIndex);
@@ -72,6 +75,10 @@ private:
     void sendCustomPacket();
     void sendFollow3();
     void sendFollow6();
+    void browseCompensationModel();
+    void loadCompensationModel();
+    bool previewCompensation(bool showErrorDialog = false);
+    void sendCompensatedPose();
     void sendSineMotion();
     void sendRealtimeAxis();
     void sendRealtimePose();
@@ -133,4 +140,8 @@ private:
     std::array<QElapsedTimer, kPlatformCount> m_collectStatusClocks;
     std::array<qint64, kPlatformCount> m_lastPeriodicUiMs{{-1, -1}};
     QTimer m_imuUiTimer;
+    stewart::PoseCompensator m_poseCompensator;
+    stewart::PoseCompensator::Pose m_compensationOutput{};
+    bool m_compensationOutsideRange = false;
+    bool m_updatingCompensationTable = false;
 };

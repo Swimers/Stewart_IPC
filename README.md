@@ -37,6 +37,11 @@ RWCONTROL_QtHost
 - 随动控制：
   - 三轴随动 `0x17/0x18/0x19`
   - 六轴随动 `0x20/0x21`
+- 六轴位姿开环补偿：
+  - 加载 AQPSO-SOFNN JSON 模型并自动执行 MATLAB 参考样本自检
+  - 输入顺序为 `X/Y/Z/Roll/Pitch/Yaw`，自动转换为控制协议的 `Z/A/B/C/X/Y`
+  - 显示六轴预测残差和最终发送指令，可开关补偿
+  - 带补偿发送时阻止训练范围外的模型外推
 - 自定义十六进制报文发送
 - 命令反馈和周期反馈解析
 - 6 路电机位置、6 路电机转矩显示
@@ -75,6 +80,14 @@ offset = 10
 - MSVC 或 MinGW
 
 在 Qt Creator 中直接打开 `CMakeLists.txt` 最简单。
+
+运行时模型位于可执行文件旁的 `config/pose_compensation_model.json`。更新 MATLAB
+模型后，可使用 `tools/export_pose_compensation_model.py` 将 v7.3 MAT 模型参数和一条
+验证结果导出为同一 JSON 格式；此工具仅用于离线部署，程序运行不依赖 MATLAB/Python。
+
+补偿页会扫描 `config/*compensation*.json` 并加入模型配置列表。兼容旧版 6 输入/3 输出
+姿态模型时，可用 `tools/import_legacy_attitude_compensation_model.py` 校验并转换；该模型
+只补偿 Roll/Pitch/Yaw，X/Y/Z 指令保持不变。
 
 命令行示例：
 

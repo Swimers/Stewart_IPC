@@ -22,6 +22,8 @@ add_executable(RWCONTROL_QtHost
     src/main.cpp
     src/MainWindow.cpp
     src/MainWindow.h
+    src/compensation/PoseCompensator.cpp
+    src/compensation/PoseCompensator.h
     src/protocol/RwProtocol.cpp
     src/protocol/RwProtocol.h
     src/device/UdpClient.cpp
@@ -88,4 +90,10 @@ add_custom_command(TARGET RWCONTROL_QtHost POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
         "${CMAKE_CURRENT_SOURCE_DIR}/config/sine_motion_presets.json"
         "$<TARGET_FILE_DIR:RWCONTROL_QtHost>/config/sine_motion_presets.json"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_CURRENT_SOURCE_DIR}/config/pose_compensation_model.json"
+        "$<TARGET_FILE_DIR:RWCONTROL_QtHost>/config/pose_compensation_model.json"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_CURRENT_SOURCE_DIR}/config/aqpso_sofnn_attitude_compensation_model.json"
+        "$<TARGET_FILE_DIR:RWCONTROL_QtHost>/config/aqpso_sofnn_attitude_compensation_model.json"
 )

@@ -1,10 +1,12 @@
 ﻿#include "MainWindow.h"
 
+#include "compensation/PoseCompensator.h"
 #include "geometry/StewartGeometry.h"
 #include "kinematics/ForwardKinematics.h"
 
 #include <QApplication>
 #include <QFile>
+#include <QDir>
 #include <QStringList>
 #include <QTextStream>
 
@@ -43,6 +45,27 @@ int runSelfTest()
     using stewart::StewartGeometry;
     using stewart::ForwardKinematics;
     using stewart::Pose6;
+
+    const QDir compensationConfigDirectory(
+        QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("config")));
+    const QStringList compensationModels = compensationConfigDirectory.entryList(
+        QStringList() << QStringLiteral("*compensation*.json"), QDir::Files, QDir::Name);
+    if (compensationModels.isEmpty()) {
+        logLine(QStringLiteral("SELFTEST FAIL: no compensation JSON models found"));
+        return 1;
+    }
+    for (const QString& modelFile : compensationModels) {
+        stewart::PoseCompensator compensator;
+        QString compensationError;
+        if (!compensator.loadFromJson(compensationConfigDirectory.filePath(modelFile),
+                                      &compensationError)) {
+            logLine(QString("SELFTEST FAIL: compensation model %1: %2")
+                        .arg(modelFile, compensationError));
+            return 1;
+        }
+        logLine(QString("SELFTEST: %1 loaded; %2 rules; reference sample matched")
+                    .arg(modelFile).arg(compensator.ruleCount()));
+    }
 
     StewartGeometry g;
     QString err;

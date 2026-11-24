@@ -9,11 +9,13 @@
 
 #include <QCoreApplication>
 #include <QComboBox>
+#include <QCheckBox>
 #include <QDateTime>
 #include <QDir>
 #include <QDoubleSpinBox>
 #include <QFileDialog>
 #include <QFile>
+#include <QFileInfo>
 #include <QGroupBox>
 #include <QHeaderView>
 #include <QHBoxLayout>
@@ -28,6 +30,8 @@
 #include <QTableWidget>
 #include <QVBoxLayout>
 #include <QtMath>
+
+#include <cmath>
 
 namespace {
 
@@ -89,8 +93,10 @@ MainWindow::MainWindow(QWidget* parent)
     setupImuUi();
     refreshImuPorts();
     setupVisualization();
+    setupCompensationUi();
     setupConnections();
     loadSineMotionPresets();
+    loadCompensationModel();
     m_imuUiTimer.start(kImuUiIntervalMs);
 }
 
@@ -107,6 +113,67 @@ void MainWindow::setupVisualization()
     m_geometry = ui->geometryParamsWidget->currentValue();
     m_fk = std::make_unique<stewart::ForwardKinematics>(m_geometry);
     ui->stewartView3D->setPlatformGeometry(m_geometry);
+}
+
+void MainWindow::setupCompensationUi()
+{
+    const QString defaultModelPath = QDir(QCoreApplication::applicationDirPath())
+                                         .filePath(QStringLiteral("config/pose_compensation_model.json"));
+    ui->compensationModelPathLineEdit->setText(QDir::toNativeSeparators(defaultModelPath));
+    loadCompensationModelList();
+    ui->compensationEnableCheckBox->setChecked(false);
+    ui->compensationEnableCheckBox->setEnabled(false);
+
+    ui->compensationTable->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+    ui->compensationTable->verticalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
+    for (int row = 0; row < 6; ++row) {
+        for (int column = 0; column < 3; ++column) {
+            auto* item = new QTableWidgetItem(column == 0 ? QStringLiteral("0") : QStringLiteral("-"));
+            if (column != 0) {
+                item->setFlags(item->flags() & ~Qt::ItemIsEditable);
+            }
+            item->setTextAlignment(Qt::AlignCenter);
+            ui->compensationTable->setItem(row, column, item);
+        }
+    }
+}
+
+void MainWindow::loadCompensationModelList()
+{
+    ui->compensationModelCombo->clear();
+    const QDir configDirectory(QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("config")));
+    const QStringList fileNames = configDirectory.entryList(
+        QStringList() << QStringLiteral("*compensation*.json"), QDir::Files, QDir::Name);
+    for (const QString& fileName : fileNames) {
+        const QString filePath = configDirectory.absoluteFilePath(fileName);
+        QFile file(filePath);
+        if (!file.open(QIODevice::ReadOnly)) {
+            continue;
+        }
+        QJsonParseError parseError;
+        const QJsonDocument document = QJsonDocument::fromJson(file.readAll(), &parseError);
+        if (parseError.error != QJsonParseError::NoError || !document.isObject()
+            || document.object().value(QStringLiteral("modelType")).toString()
+                   != QStringLiteral("AQPSO-SOFNN")) {
+            continue;
+        }
+        QString displayName = document.object().value(QStringLiteral("modelName")).toString().trimmed();
+        if (displayName.isEmpty()) {
+            displayName = QFileInfo(fileName).completeBaseName();
+        }
+        ui->compensationModelCombo->addItem(displayName, filePath);
+    }
+
+    const QString defaultPath = QDir(QCoreApplication::applicationDirPath())
+                                    .filePath(QStringLiteral("config/pose_compensation_model.json"));
+    const int defaultIndex = ui->compensationModelCombo->findData(defaultPath);
+    if (defaultIndex >= 0) {
+        ui->compensationModelCombo->setCurrentIndex(defaultIndex);
+    }
+    if (ui->compensationModelCombo->currentIndex() >= 0) {
+        ui->compensationModelPathLineEdit->setText(QDir::toNativeSeparators(
+            ui->compensationModelCombo->currentData().toString()));
+    }
 }
 
 void MainWindow::loadSineMotionPresets()
@@ -384,6 +451,31 @@ void MainWindow::setupConnections()
     });
     connect(ui->f3SendButton, &QPushButton::clicked, this, &MainWindow::sendFollow3);
     connect(ui->f6SendButton, &QPushButton::clicked, this, &MainWindow::sendFollow6);
+    connect(ui->compensationBrowseButton, &QPushButton::clicked,
+            this, &MainWindow::browseCompensationModel);
+    connect(ui->compensationLoadButton, &QPushButton::clicked,
+            this, &MainWindow::loadCompensationModel);
+    connect(ui->compensationModelCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, [this](int index) {
+                if (index < 0) {
+                    return;
+                }
+                ui->compensationModelPathLineEdit->setText(
+                    QDir::toNativeSeparators(ui->compensationModelCombo->itemData(index).toString()));
+                loadCompensationModel();
+            });
+    connect(ui->compensationPreviewButton, &QPushButton::clicked,
+            this, [this]() { previewCompensation(true); });
+    connect(ui->compensationSendButton, &QPushButton::clicked,
+            this, &MainWindow::sendCompensatedPose);
+    connect(ui->compensationEnableCheckBox, &QCheckBox::toggled,
+            this, [this]() { previewCompensation(false); });
+    connect(ui->compensationTable, &QTableWidget::itemChanged,
+            this, [this](QTableWidgetItem* item) {
+                if (!m_updatingCompensationTable && item && item->column() == 0) {
+                    previewCompensation(false);
+                }
+            });
     connect(ui->sineMotionSendButton, &QPushButton::clicked, this, &MainWindow::sendSineMotion);
     connect(ui->realtimeAxisSendButton, &QPushButton::clicked, this, &MainWindow::sendRealtimeAxis);
     connect(ui->realtimePoseSendButton, &QPushButton::clicked, this, &MainWindow::sendRealtimePose);
@@ -700,6 +792,152 @@ void MainWindow::sendFollow6()
                                    .arg(rwcontrol::commandName(cmd))
                                    .arg(values[0]).arg(values[1]).arg(values[2])
                                    .arg(values[3]).arg(values[4]).arg(values[5]));
+}
+
+void MainWindow::browseCompensationModel()
+{
+    const QString selected = QFileDialog::getOpenFileName(
+        this, QString::fromUtf8("选择位姿补偿模型"),
+        QFileInfo(ui->compensationModelPathLineEdit->text()).absolutePath(),
+        QString::fromUtf8("JSON 模型 (*.json);;所有文件 (*.*)"));
+    if (!selected.isEmpty()) {
+        ui->compensationModelPathLineEdit->setText(QDir::toNativeSeparators(selected));
+        loadCompensationModel();
+    }
+}
+
+void MainWindow::loadCompensationModel()
+{
+    const QString path = QDir::fromNativeSeparators(
+        ui->compensationModelPathLineEdit->text().trimmed());
+    QString error;
+    if (!m_poseCompensator.loadFromJson(path, &error)) {
+        ui->compensationEnableCheckBox->setChecked(false);
+        ui->compensationEnableCheckBox->setEnabled(false);
+        ui->compensationModelStatusLabel->setText(QString::fromUtf8("模型无效：%1").arg(error));
+        ui->compensationModelStatusLabel->setStyleSheet(QStringLiteral("color: #b00020;"));
+        appendLog("ERR", QString::fromUtf8("位姿补偿模型加载失败: %1").arg(error));
+        previewCompensation(false);
+        return;
+    }
+
+    ui->compensationEnableCheckBox->setEnabled(true);
+    ui->compensationModelStatusLabel->setText(
+        QString::fromUtf8("模型已加载并通过自检（%1 条规则）").arg(m_poseCompensator.ruleCount()));
+    ui->compensationModelStatusLabel->setStyleSheet(QStringLiteral("color: #137333;"));
+    appendLog("SYS", QString::fromUtf8("位姿补偿模型已加载并通过自检: %1").arg(path));
+    previewCompensation(false);
+}
+
+bool MainWindow::previewCompensation(bool showErrorDialog)
+{
+    stewart::PoseCompensator::Pose command{};
+    for (int axis = 0; axis < 6; ++axis) {
+        bool ok = false;
+        const QString text = ui->compensationTable->item(axis, 0)->text().trimmed();
+        command[axis] = text.toDouble(&ok);
+        if (!ok || !std::isfinite(command[axis]) || std::abs(command[axis]) > 100000.0) {
+            const QString error = QString::fromUtf8("%1 的原始指令不是有效数值")
+                                      .arg(ui->compensationTable->verticalHeaderItem(axis)->text());
+            m_compensationOutsideRange = false;
+            m_updatingCompensationTable = true;
+            for (int row = 0; row < 6; ++row) {
+                ui->compensationTable->item(row, 1)->setText(QStringLiteral("-"));
+                ui->compensationTable->item(row, 2)->setText(QStringLiteral("-"));
+            }
+            m_updatingCompensationTable = false;
+            ui->compensationRangeLabel->setText(error);
+            ui->compensationRangeLabel->setStyleSheet(QStringLiteral("color: #b00020;"));
+            if (showErrorDialog) {
+                QMessageBox::warning(this, QString::fromUtf8("补偿输入错误"), error);
+            }
+            return false;
+        }
+    }
+
+    if (!m_poseCompensator.isLoaded()) {
+        m_compensationOutput = command;
+        m_compensationOutsideRange = false;
+        m_updatingCompensationTable = true;
+        for (int axis = 0; axis < 6; ++axis) {
+            ui->compensationTable->item(axis, 1)->setText(QStringLiteral("-"));
+            ui->compensationTable->item(axis, 2)->setText(QString::number(command[axis], 'f', 6));
+        }
+        m_updatingCompensationTable = false;
+        ui->compensationRangeLabel->setText(QString::fromUtf8("请先加载有效模型"));
+        ui->compensationRangeLabel->setStyleSheet(QStringLiteral("color: #b00020;"));
+        return !ui->compensationEnableCheckBox->isChecked();
+    }
+
+    QString error;
+    stewart::PoseCompensator::Pose residual{};
+    stewart::PoseCompensator::Pose compensated{};
+    bool outsideRange = false;
+    if (!m_poseCompensator.predict(command, &residual, &compensated, &outsideRange, &error)) {
+        ui->compensationRangeLabel->setText(QString::fromUtf8("推理失败：%1").arg(error));
+        ui->compensationRangeLabel->setStyleSheet(QStringLiteral("color: #b00020;"));
+        if (showErrorDialog) {
+            QMessageBox::warning(this, QString::fromUtf8("模型推理失败"), error);
+        }
+        return false;
+    }
+
+    m_compensationOutput = ui->compensationEnableCheckBox->isChecked() ? compensated : command;
+    m_compensationOutsideRange = outsideRange;
+
+    m_updatingCompensationTable = true;
+    for (int axis = 0; axis < 6; ++axis) {
+        ui->compensationTable->item(axis, 1)->setText(QString::number(residual[axis], 'f', 6));
+        ui->compensationTable->item(axis, 2)->setText(QString::number(m_compensationOutput[axis], 'f', 6));
+    }
+    m_updatingCompensationTable = false;
+
+    if (outsideRange) {
+        ui->compensationRangeLabel->setText(
+            QString::fromUtf8("警告：输入超出训练范围，禁止带补偿发送"));
+        ui->compensationRangeLabel->setStyleSheet(QStringLiteral("color: #b06000;"));
+    } else if (ui->compensationEnableCheckBox->isChecked()) {
+        ui->compensationRangeLabel->setText(QString::fromUtf8("输入位于训练范围内；发送列已应用补偿"));
+        ui->compensationRangeLabel->setStyleSheet(QStringLiteral("color: #137333;"));
+    } else {
+        ui->compensationRangeLabel->setText(QString::fromUtf8("补偿未启用；发送列等于原始指令"));
+        ui->compensationRangeLabel->setStyleSheet(QString());
+    }
+    return true;
+}
+
+void MainWindow::sendCompensatedPose()
+{
+    if (!previewCompensation(true)) {
+        return;
+    }
+    if (ui->compensationEnableCheckBox->isChecked() && m_compensationOutsideRange) {
+        QMessageBox::warning(this, QString::fromUtf8("禁止外推补偿"),
+                             QString::fromUtf8("输入超出模型训练范围。请修改指令，或关闭补偿后原样发送。"));
+        return;
+    }
+
+    // Model/UI order: X,Y,Z,Roll,Pitch,Yaw.  Protocol 0x20 order: Z,A,B,C,X,Y.
+    const QVector<float> protocolValues = {
+        static_cast<float>(m_compensationOutput[2]),
+        static_cast<float>(m_compensationOutput[3]),
+        static_cast<float>(m_compensationOutput[4]),
+        static_cast<float>(m_compensationOutput[5]),
+        static_cast<float>(m_compensationOutput[0]),
+        static_cast<float>(m_compensationOutput[1]),
+    };
+    const quint8 speed = static_cast<quint8>(ui->compensationSpeedSpinBox->value());
+    m_targetState.captureFollow6(0x20, protocolValues, speed);
+    sendPacket(rwcontrol::buildFollow6(0x20, protocolValues, speed),
+               ui->compensationEnableCheckBox->isChecked()
+                   ? QString::fromUtf8("六轴位姿补偿随动")
+                   : QString::fromUtf8("六轴位姿随动（未补偿）"));
+    insertCollectionSeparator(
+        QString("FOLLOW6_COMP enabled=%1 X=%2 Y=%3 Z=%4 R=%5 P=%6 Yaw=%7")
+            .arg(ui->compensationEnableCheckBox->isChecked() ? 1 : 0)
+            .arg(m_compensationOutput[0]).arg(m_compensationOutput[1])
+            .arg(m_compensationOutput[2]).arg(m_compensationOutput[3])
+            .arg(m_compensationOutput[4]).arg(m_compensationOutput[5]));
 }
 
 void MainWindow::sendSineMotion()

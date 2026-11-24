@@ -1424,6 +1424,245 @@
         </item>
        </layout>
       </widget>
+      <widget class="QWidget" name="compensationTab">
+       <attribute name="title">
+        <string>位姿补偿</string>
+       </attribute>
+       <layout class="QVBoxLayout" name="compensationTabLayout">
+        <item>
+         <widget class="QGroupBox" name="compensationModelGroup">
+          <property name="title">
+           <string>AQPSO-SOFNN 模型</string>
+          </property>
+          <layout class="QGridLayout" name="compensationModelLayout">
+           <item row="1" column="0">
+            <widget class="QLabel" name="compensationModelPathLabel">
+             <property name="text">
+              <string>JSON 模型</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="1">
+            <widget class="QLineEdit" name="compensationModelPathLineEdit">
+             <property name="placeholderText">
+              <string>选择 AQPSO-SOFNN 位姿残差模型 JSON</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="2">
+            <widget class="QPushButton" name="compensationBrowseButton">
+             <property name="text">
+              <string>选择</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="3">
+            <widget class="QPushButton" name="compensationLoadButton">
+             <property name="text">
+              <string>重新加载</string>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="0" colspan="4">
+            <widget class="QLabel" name="compensationModelStatusLabel">
+             <property name="text">
+              <string>模型尚未加载</string>
+             </property>
+             <property name="wordWrap">
+              <bool>true</bool>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="0">
+            <widget class="QLabel" name="compensationModelListLabel">
+             <property name="text">
+              <string>配置列表</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="1" colspan="3">
+            <widget class="QComboBox" name="compensationModelCombo"/>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QGroupBox" name="compensationControlGroup">
+          <property name="title">
+           <string>六轴位姿随动 CMD=0x20</string>
+          </property>
+          <layout class="QVBoxLayout" name="compensationControlLayout">
+           <item>
+            <layout class="QHBoxLayout" name="compensationOptionsLayout">
+             <item>
+              <widget class="QCheckBox" name="compensationEnableCheckBox">
+               <property name="text">
+                <string>启用开环补偿（发送 = 原始指令 − 预测残差）</string>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <spacer name="compensationOptionsSpacer">
+               <property name="orientation">
+                <enum>Qt::Horizontal</enum>
+               </property>
+               <property name="sizeHint" stdset="0">
+                <size>
+                 <width>40</width>
+                 <height>20</height>
+                </size>
+               </property>
+              </spacer>
+             </item>
+             <item>
+              <widget class="QLabel" name="compensationSpeedLabel">
+               <property name="text">
+                <string>速度等级</string>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QSpinBox" name="compensationSpeedSpinBox">
+               <property name="minimum">
+                <number>1</number>
+               </property>
+               <property name="maximum">
+                <number>255</number>
+               </property>
+               <property name="value">
+                <number>1</number>
+               </property>
+              </widget>
+             </item>
+            </layout>
+           </item>
+           <item>
+            <widget class="QTableWidget" name="compensationTable">
+             <property name="alternatingRowColors">
+              <bool>true</bool>
+             </property>
+             <property name="rowCount">
+              <number>6</number>
+             </property>
+             <property name="columnCount">
+              <number>3</number>
+             </property>
+             <row>
+              <property name="text">
+               <string>X (mm)</string>
+              </property>
+             </row>
+             <row>
+              <property name="text">
+               <string>Y (mm)</string>
+              </property>
+             </row>
+             <row>
+              <property name="text">
+               <string>Z (mm)</string>
+              </property>
+             </row>
+             <row>
+              <property name="text">
+               <string>Roll (deg)</string>
+              </property>
+             </row>
+             <row>
+              <property name="text">
+               <string>Pitch (deg)</string>
+              </property>
+             </row>
+             <row>
+              <property name="text">
+               <string>Yaw (deg)</string>
+              </property>
+             </row>
+             <column>
+              <property name="text">
+               <string>原始指令（可编辑）</string>
+              </property>
+             </column>
+             <column>
+              <property name="text">
+               <string>模型预测残差</string>
+              </property>
+             </column>
+             <column>
+              <property name="text">
+               <string>最终发送指令</string>
+              </property>
+             </column>
+            </widget>
+           </item>
+           <item>
+            <widget class="QLabel" name="compensationRangeLabel">
+             <property name="text">
+              <string>请输入六轴位姿指令</string>
+             </property>
+             <property name="wordWrap">
+              <bool>true</bool>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <layout class="QHBoxLayout" name="compensationActionsLayout">
+             <item>
+              <spacer name="compensationActionsSpacer">
+               <property name="orientation">
+                <enum>Qt::Horizontal</enum>
+               </property>
+               <property name="sizeHint" stdset="0">
+                <size>
+                 <width>40</width>
+                 <height>20</height>
+                </size>
+               </property>
+              </spacer>
+             </item>
+             <item>
+              <widget class="QPushButton" name="compensationPreviewButton">
+               <property name="text">
+                <string>立即推理</string>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QPushButton" name="compensationSendButton">
+               <property name="text">
+                <string>推理并发送六轴位姿</string>
+               </property>
+              </widget>
+             </item>
+            </layout>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLabel" name="compensationSafetyLabel">
+          <property name="text">
+           <string>安全提示：补偿默认关闭；超出训练范围时不会发送补偿指令。首次实机验证请从小幅单轴动作开始。</string>
+          </property>
+          <property name="wordWrap">
+           <bool>true</bool>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <spacer name="compensationVerticalSpacer">
+          <property name="orientation">
+           <enum>Qt::Vertical</enum>
+          </property>
+          <property name="sizeHint" stdset="0">
+           <size>
+            <width>20</width>
+            <height>40</height>
+           </size>
+          </property>
+         </spacer>
+        </item>
+       </layout>
+      </widget>
       <widget class="QWidget" name="acquisitionTab">
        <attribute name="title">
         <string>腿长采集</string>
