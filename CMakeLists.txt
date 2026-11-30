@@ -48,8 +48,6 @@ add_executable(RWCONTROL_QtHost
     src/chart/TimeSeriesChart.h
     src/chart/ChartPanel.cpp
     src/chart/ChartPanel.h
-    src/widgets/GeometryParamsWidget.cpp
-    src/widgets/GeometryParamsWidget.h
     ui/MainWindow.ui
 )
 

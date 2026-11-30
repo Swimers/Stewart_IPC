@@ -2229,17 +2229,7 @@
        <attribute name="title">
         <string>3D 可视化</string>
        </attribute>
-       <layout class="QHBoxLayout" name="viz3dLayout">
-        <item>
-         <widget class="stewart::GeometryParamsWidget" name="geometryParamsWidget" native="true">
-          <property name="sizePolicy">
-           <sizepolicy hsizetype="Preferred" vsizetype="Expanding">
-            <horstretch>0</horstretch>
-            <verstretch>0</verstretch>
-           </sizepolicy>
-          </property>
-         </widget>
-        </item>
+       <layout class="QVBoxLayout" name="viz3dLayout">
         <item>
          <layout class="QVBoxLayout" name="viz3dRightLayout">
           <item>
@@ -2255,7 +2245,7 @@
           <item>
            <widget class="QLabel" name="viz3dStatusLabel">
             <property name="text">
-             <string>FK 就绪</string>
+             <string>下平台 · 初始铰点平面间距 695 mm</string>
             </property>
            </widget>
           </item>
@@ -2368,12 +2358,6 @@
    <class>stewart::ChartPanel</class>
    <extends>QWidget</extends>
    <header>chart/ChartPanel.h</header>
-   <container>1</container>
-  </customwidget>
-  <customwidget>
-   <class>stewart::GeometryParamsWidget</class>
-   <extends>QWidget</extends>
-   <header>widgets/GeometryParamsWidget.h</header>
    <container>1</container>
   </customwidget>
  </customwidgets>

@@ -2,31 +2,31 @@
 
 #include <QString>
 #include <QVector>
-#include <QVector3D>
 
 #include <array>
 
 namespace stewart {
 
-// Stewart 6-2-1 platform geometry parameters.
-// World frame: Z up, origin at the center of the lower (base) plate.
+// Lower Stewart assembly. The origin is in the fixed hinge-center plane.
 // All lengths in millimetres, all angles in degrees on the user-facing API.
 struct StewartGeometry {
-    double lowerRadiusMm    = 300.0;
-    double upperRadiusMm    = 200.0;
-    double lowerPhaseDeg    = 15.0;
-    double upperPhaseDeg    = 15.0;
-    double upperRotationDeg = 30.0;
-    double homeHeightMm     = 400.0;
-    double legMinMm         = 250.0;
-    double legMaxMm         = 550.0;
+    using Joint = std::array<double, 3>;
+    using JointArray = std::array<Joint, 6>;
 
-    // Lower-plate joints in world coordinates (Z up, plate at z=0).
-    std::array<QVector3D, 6> baseJoints() const;
+    static constexpr double lowerRadiusMm = 750.0;
+    static constexpr double upperRadiusMm = 500.0;
+    static constexpr double homeHeightMm = 695.0;
+    // Visual stroke reference: 300 mm centered on the nominal hinge distance.
+    // The data sheet does not give a retracted pin-to-pin length.
+    static constexpr double legMinMm = 703.103;
+    static constexpr double legMaxMm = 1003.103;
 
-    // Upper-plate joints in platform-local coordinates (plate at local z=0).
+    // The ith leg connects b[i] to p[i], with both arrays in sheet order.
+    const JointArray& baseJoints() const;
+
+    // Upper hinges in the moving platform's local frame (local z=0).
     // Apply the platform pose (R, t) to map into the world frame.
-    std::array<QVector3D, 6> platformJoints() const;
+    const JointArray& platformJoints() const;
 
     // Leg lengths when the platform sits at the home pose (0,0,h0,0,0,0).
     // Used both for FK seeding and the startup self-test.

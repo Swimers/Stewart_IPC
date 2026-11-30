@@ -46,7 +46,6 @@ private slots:
     void stopCollect();
     void onDatagramReceived(const QByteArray& packet, const QHostAddress& sender, quint16 senderPort);
     void updateImuUi();
-    void onGeometryChanged(const stewart::StewartGeometry& g);
     void onChartWindowChanged();
 
 private:
@@ -61,7 +60,6 @@ private:
     void setupLegTable();
     void setupCompensationUi();
     void loadCompensationModelList();
-    void setupVisualization();
     void loadSineMotionPresets();
     void applySineMotionPreset(int comboIndex);
     bool ensureUdpBound();
@@ -134,8 +132,6 @@ private:
     QVector<SineMotionPreset> m_sineMotionPresets;
     std::array<CsvRecorder, kPlatformCount> m_recorders;
     stewart::TargetState m_targetState;
-    stewart::StewartGeometry m_geometry;
-    std::unique_ptr<stewart::ForwardKinematics> m_fk;
     QElapsedTimer m_periodicUiClock;
     std::array<QElapsedTimer, kPlatformCount> m_collectStatusClocks;
     std::array<qint64, kPlatformCount> m_lastPeriodicUiMs{{-1, -1}};

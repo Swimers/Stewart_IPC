@@ -4,7 +4,6 @@
 #include "chart/TimeSeriesChart.h"
 #include "protocol/RwProtocol.h"
 #include "viz3d/StewartView3D.h"
-#include "widgets/GeometryParamsWidget.h"
 #include "ui_MainWindow.h"
 
 #include <QCoreApplication>
@@ -92,7 +91,6 @@ MainWindow::MainWindow(QWidget* parent)
     setupLegTable();
     setupImuUi();
     refreshImuPorts();
-    setupVisualization();
     setupCompensationUi();
     setupConnections();
     loadSineMotionPresets();
@@ -106,13 +104,6 @@ MainWindow::~MainWindow()
     closeAllImus();
     closeUdp();
     delete ui;
-}
-
-void MainWindow::setupVisualization()
-{
-    m_geometry = ui->geometryParamsWidget->currentValue();
-    m_fk = std::make_unique<stewart::ForwardKinematics>(m_geometry);
-    ui->stewartView3D->setPlatformGeometry(m_geometry);
 }
 
 void MainWindow::setupCompensationUi()
@@ -483,9 +474,6 @@ void MainWindow::setupConnections()
             this, &MainWindow::applySineMotionPreset);
     connect(ui->sendCustomButton, &QPushButton::clicked, this, &MainWindow::sendCustomPacket);
 
-    connect(ui->geometryParamsWidget, &stewart::GeometryParamsWidget::geometryChanged,
-            this, &MainWindow::onGeometryChanged);
-
     connect(ui->chartWindowSamplesRadio, &QRadioButton::toggled, this, &MainWindow::onChartWindowChanged);
     connect(ui->chartWindowSecondsRadio, &QRadioButton::toggled, this, &MainWindow::onChartWindowChanged);
     connect(ui->chartWindowSamplesSpin, QOverload<int>::of(&QSpinBox::valueChanged),
@@ -496,21 +484,6 @@ void MainWindow::setupConnections()
         ui->chartPanel->clearAll();
     });
     onChartWindowChanged();
-}
-
-void MainWindow::onGeometryChanged(const stewart::StewartGeometry& g)
-{
-    QString error;
-    if (!g.validate(&error)) {
-        ui->viz3dStatusLabel->setText(QString::fromUtf8("\xE5\x87\xA0\xE4\xBD\x95\xE5\x8F\x82\xE6\x95\xB0\xE9\x9D\x9E\xE6\xB3\x95: ") + error);
-        return;
-    }
-    m_geometry = g;
-    if (m_fk) {
-        m_fk->setGeometry(g);
-    }
-    ui->stewartView3D->setPlatformGeometry(g);
-    ui->viz3dStatusLabel->setText(QString::fromUtf8("\xE5\x87\xA0\xE4\xBD\x95\xE5\x8F\x82\xE6\x95\xB0\xE5\xB7\xB2\xE6\x9B\xB4\xE6\x96\xB0, FK \xE7\xA7\x8D\xE5\xAD\x90\xE5\xB7\xB2\xE9\x87\x8D\xE7\xBD\xAE"));
 }
 
 void MainWindow::onChartWindowChanged()
@@ -1301,26 +1274,9 @@ void MainWindow::handlePeriodicFeedback(const rwcontrol::Feedback& feedback, boo
 
     const QVector<double> lengths = LegLengthCalculator::calculate(feedback.motorPositions, parameters);
     stewart::Pose6 pose;
-    // FK temporarily disabled
-    // if (m_fk) {
-    //     pose = m_fk->solve(lengths);
-    // }
 
     if (updateUi) {
         updateLegTable(platform, feedback, lengths);
-        // Charts and 3D temporarily disabled for debugging
-        // const std::optional<stewart::Pose6> ghostOpt = m_targetState.toTargetPose(m_geometry, pose);
-        // const qint64 tMs = ui->chartPanel->elapsedMs();
-        // ui->stewartView3D->updatePose(pose, lengths, ghostOpt);
-        // ui->chartPanel->appendLegs(tMs, lengths);
-        // ui->chartPanel->appendTorques(tMs, feedback.motorTorques);
-        // ui->chartPanel->appendPose(tMs, pose);
-        // ui->chartPanel->appendTargetVsMeasured(tMs, m_targetState.latest(), pose, lengths);
-        // ui->viz3dStatusLabel->setText(
-        //     QString::fromUtf8("FK %1  iter=%2  \xE2\x80\x96r\xE2\x80\x96=%3 mm")
-        //         .arg(pose.converged ? QStringLiteral("OK") : QStringLiteral("DIV"))
-        //         .arg(pose.iterations)
-        //         .arg(pose.residualMm, 0, 'f', 4));
     }
 
     if (m_recorders[platform].isRecording()) {

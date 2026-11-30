@@ -1,6 +1,5 @@
 ﻿#pragma once
 
-#include "geometry/StewartGeometry.h"
 #include "kinematics/ForwardKinematics.h"
 
 #include <QVector>
@@ -31,7 +30,6 @@ public:
     explicit StewartView3D(QWidget* parent = nullptr);
     ~StewartView3D() override;
 
-    void setPlatformGeometry(const StewartGeometry& g);
     void updatePose(const Pose6& measured,
                     const QVector<double>& legLengthsMm,
                     const std::optional<Pose6>& ghost);
@@ -45,7 +43,6 @@ private:
     Qt3DCore::QEntity*                  m_root = nullptr;
     Qt3DExtras::QOrbitCameraController* m_camController = nullptr;
     std::unique_ptr<StewartScene>       m_scene;
-    StewartGeometry                     m_geom{};
 };
 
 } // namespace stewart

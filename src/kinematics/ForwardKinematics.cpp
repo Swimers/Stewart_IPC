@@ -11,7 +11,6 @@ namespace {
 
 constexpr double kRotStepRad = 1.0e-5;
 constexpr double kPosStepMm  = 1.0e-4;
-constexpr double kDeg2Rad = M_PI / 180.0;
 
 // Build the 3x3 ZYX rotation matrix as a flat row-major array.
 void rotZYX(double roll, double pitch, double yaw, double R[9])
@@ -31,76 +30,24 @@ void rotZYX(double roll, double pitch, double yaw, double R[9])
     R[8] = cp * cr;
 }
 
-// Mirror the indexing rule from StewartGeometry but compute joints in double
-// precision so we don't lose information through QVector3D's float storage.
-// Numerical Jacobian uses 1e-4 mm steps, and float roundoff alone is enough to
-// drown that signal at the 300 mm anchor radius — hence the dedicated double cache.
-double legAngleDeg(int legIndex, double phaseDeg, double rotationDeg)
-{
-    const int hub = (legIndex + 1) / 2;
-    const bool plusSide = (legIndex % 2) == 1;
-    const double sign = plusSide ? +1.0 : -1.0;
-    return 120.0 * hub + sign * phaseDeg + rotationDeg;
-}
-
-struct DoubleAnchors {
-    double base[6][3];
-    double platform[6][3];
-};
-
-DoubleAnchors anchorsFor(const StewartGeometry& g)
-{
-    DoubleAnchors a{};
-    for (int i = 0; i < 6; ++i) {
-        const double bRad = legAngleDeg(i, g.lowerPhaseDeg, 0.0) * kDeg2Rad;
-        a.base[i][0] = g.lowerRadiusMm * std::cos(bRad);
-        a.base[i][1] = g.lowerRadiusMm * std::sin(bRad);
-        a.base[i][2] = 0.0;
-
-        const double pRad = legAngleDeg(i, g.upperPhaseDeg, g.upperRotationDeg) * kDeg2Rad;
-        a.platform[i][0] = g.upperRadiusMm * std::cos(pRad);
-        a.platform[i][1] = g.upperRadiusMm * std::sin(pRad);
-        a.platform[i][2] = 0.0;
-    }
-    return a;
-}
-
-const DoubleAnchors& cachedAnchors(const StewartGeometry& g)
-{
-    static thread_local DoubleAnchors cache{};
-    static thread_local const StewartGeometry* cacheKey = nullptr;
-    static thread_local double cacheStamp[5] = {};
-
-    const double stamp[5] = {
-        g.lowerRadiusMm, g.upperRadiusMm,
-        g.lowerPhaseDeg, g.upperPhaseDeg,
-        g.upperRotationDeg
-    };
-    if (cacheKey != &g || !std::equal(std::begin(stamp), std::end(stamp), std::begin(cacheStamp))) {
-        cache = anchorsFor(g);
-        cacheKey = &g;
-        std::copy(std::begin(stamp), std::end(stamp), std::begin(cacheStamp));
-    }
-    return cache;
-}
-
 double legLengthFromPose(const StewartGeometry& g, int i, const double q[6])
 {
-    const DoubleAnchors& a = cachedAnchors(g);
+    const auto& base = g.baseJoints()[i];
+    const auto& platform = g.platformJoints()[i];
     double R[9];
     rotZYX(q[3], q[4], q[5], R);
 
-    const double px = a.platform[i][0];
-    const double py = a.platform[i][1];
-    const double pz = a.platform[i][2];
+    const double px = platform[0];
+    const double py = platform[1];
+    const double pz = platform[2];
 
     const double topX = R[0] * px + R[1] * py + R[2] * pz + q[0];
     const double topY = R[3] * px + R[4] * py + R[5] * pz + q[1];
     const double topZ = R[6] * px + R[7] * py + R[8] * pz + q[2];
 
-    const double dx = topX - a.base[i][0];
-    const double dy = topY - a.base[i][1];
-    const double dz = topZ - a.base[i][2];
+    const double dx = topX - base[0];
+    const double dy = topY - base[1];
+    const double dz = topZ - base[2];
     return std::sqrt(dx * dx + dy * dy + dz * dz);
 }
 

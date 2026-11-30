@@ -75,24 +75,16 @@ int runSelfTest()
     }
 
     const QVector<double> homeLens = g.homeLegLengths();
-    const double baseLen = homeLens.first();
-    for (int i = 1; i < homeLens.size(); ++i) {
-        if (std::abs(homeLens[i] - baseLen) > 1.0e-6) {
-            logLine(QString("SELFTEST FAIL: home leg asymmetry L0=%1 L%2=%3")
-                        .arg(baseLen, 0, 'f', 6).arg(i).arg(homeLens[i], 0, 'f', 6));
+    for (int i = 0; i < homeLens.size(); ++i) {
+        if (std::abs(homeLens[i] - 853.103408) > 1.0e-5) {
+            logLine(QString("SELFTEST FAIL: lower-platform nominal leg %1 length %2 mm")
+                        .arg(i + 1).arg(homeLens[i], 0, 'f', 6));
             return 1;
         }
     }
-    logLine(QString("SELFTEST: home leg length = %1 mm (6/6 equal)").arg(baseLen, 0, 'f', 4));
+    logLine(QString("SELFTEST: home leg length = %1 mm (6/6)").arg(homeLens.first(), 0, 'f', 4));
 
-    // FK round-trip uses a slightly asymmetric geometry so yaw is well-observable.
-    // The default (lowerPhase == upperPhase) is mathematically singular near home
-    // — z and yaw share a collinear sensitivity direction, which is fine for
-    // visualization but defeats a strict round-trip test.
-    StewartGeometry gAsym = g;
-    gAsym.upperPhaseDeg = 20.0;
-
-    ForwardKinematics fk(gAsym);
+    ForwardKinematics fk(g);
     fk.setMaxIterations(60);
     fk.setResidualTolMm(1.0e-6);
 
@@ -107,7 +99,7 @@ int runSelfTest()
     Pose6 walking;
     walking.x = 5.0;
     walking.y = 3.0;
-    walking.z = gAsym.homeHeightMm;
+    walking.z = g.homeHeightMm;
     walking.roll = 0.02;
     walking.pitch = 0.01;
     walking.yaw = 0.01;
@@ -121,7 +113,7 @@ int runSelfTest()
         walking.pitch += dTilt(rng);
         walking.yaw += dTilt(rng);
 
-        const QVector<double> lengths = ForwardKinematics::legLengthsFor(gAsym, walking);
+        const QVector<double> lengths = ForwardKinematics::legLengthsFor(g, walking);
         const Pose6 solved = fk.solve(lengths);
         if (!solved.converged) {
             logLine(QString("SELFTEST FAIL: walk trial %1 not converged residual=%2 iter=%3")
@@ -148,10 +140,7 @@ int runSelfTest()
     }
     logLine(QStringLiteral("SELFTEST: warm-start walk 30/30 within 0.05 mm / 0.0005 rad"));
 
-    // Home round-trip on the *default* symmetric geometry — even though yaw is
-    // poorly observable, the home pose itself is a fixed point that must round-
-    // trip exactly because lengths are uniform and the residual is zero from
-    // the start.
+    // Confirm that the six nominal hinge distances recover the documented home pose.
     ForwardKinematics fkHome(g);
     fkHome.setResidualTolMm(1.0e-6);
     fkHome.resetSeed();
