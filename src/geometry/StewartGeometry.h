@@ -21,10 +21,13 @@ struct StewartGeometry {
     static constexpr double legMinMm = 703.103;
     static constexpr double legMaxMm = 1003.103;
 
+    StewartGeometry();
+    StewartGeometry(const JointArray& base, const JointArray& platform);
+
     // The ith leg connects b[i] to p[i], with both arrays in sheet order.
     const JointArray& baseJoints() const;
 
-    // Upper hinges in the moving platform's local frame (local z=0).
+    // Upper hinges in the moving platform's local frame.
     // Apply the platform pose (R, t) to map into the world frame.
     const JointArray& platformJoints() const;
 
@@ -33,6 +36,10 @@ struct StewartGeometry {
     QVector<double> homeLegLengths() const;
 
     bool validate(QString* error = nullptr) const;
+
+private:
+    JointArray m_base;
+    JointArray m_platform;
 };
 
 } // namespace stewart

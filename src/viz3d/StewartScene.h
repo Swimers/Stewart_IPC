@@ -13,6 +13,7 @@ class QTransform;
 }
 namespace Qt3DExtras {
 class QPhongMaterial;
+class QText2DEntity;
 }
 
 namespace stewart {
@@ -26,6 +27,11 @@ public:
     void updatePose(const Pose6& measured,
                     const QVector<double>& legLengthsMm,
                     const std::optional<Pose6>& ghost);
+    void setAxesVisible(bool visible);
+    void setPositionVisible(bool visible);
+    void setAttitudeVisible(bool visible);
+    void setPoseCurrent(bool current);
+    void setCameraPosition(const QVector3D& position, const QVector3D& up);
 
     static constexpr float assemblyRadiusMm = 815.0f;
     static constexpr float floorHeightMm = -118.0f;
@@ -41,6 +47,18 @@ private:
     std::array<QVector3D, 6> m_upper{};
     std::array<Leg, 6> m_legs{};
     Qt3DCore::QTransform* m_platform = nullptr;
+    Qt3DCore::QEntity* m_axes = nullptr;
+    Qt3DCore::QEntity* m_axisLabels = nullptr;
+    Qt3DExtras::QText2DEntity* m_positionText = nullptr;
+    Qt3DExtras::QText2DEntity* m_attitudeText = nullptr;
+    Qt3DCore::QTransform* m_positionTextTransform = nullptr;
+    Qt3DCore::QTransform* m_attitudeTextTransform = nullptr;
+    std::array<Qt3DCore::QTransform*, 3> m_axisLabelTransforms{};
+    Pose6 m_pose;
+    QVector3D m_cameraPosition;
+    QVector3D m_cameraUp{0, 1, 0};
+    bool m_poseCurrent = false;
+    void updateLabels();
     Qt3DCore::QEntity* m_ghost = nullptr;
     Qt3DCore::QTransform* m_ghostPlatform = nullptr;
     std::array<Qt3DCore::QTransform*, 6> m_ghostLegs{};

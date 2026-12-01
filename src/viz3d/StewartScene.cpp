@@ -4,6 +4,7 @@
 #include <Qt3DCore/QTransform>
 #include <Qt3DExtras/QPhongAlphaMaterial>
 #include <Qt3DExtras/QPhongMaterial>
+#include <Qt3DExtras/QText2DEntity>
 #include <Qt3DRender/QGeometryRenderer>
 #if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
 #include <Qt3DRender/QAttribute>
@@ -16,6 +17,7 @@
 #endif
 
 #include <QColor>
+#include <QFont>
 #include <QQuaternion>
 #include <QVector2D>
 #include <QtMath>
@@ -239,6 +241,51 @@ StewartScene::StewartScene(QEntity* root)
     m_platform = transform(platform);
     part(platform, upperPlate, deckMetal);
 
+    // Axes are in platform-local coordinates, using the same Z-up to Y-up
+    // conversion as the anchor geometry. They rotate with the moving plate.
+    m_axes = new QEntity(platform);
+    auto* axesOffset = transform(m_axes);
+    axesOffset->setTranslation(QVector3D(0, 125, 0));
+    auto* originStem = pinMesh(4, 0, 125).renderer(root);
+    place(m_axes, originStem, metal(root, QColor(175, 184, 194)), QVector3D(0, -125, 0));
+    auto* axisMesh = turnedProfile({{0, 0}, {6, 0}, {6, 280},
+                                   {20, 280}, {0, 340}}, 24).renderer(root);
+    const std::array<QVector3D, 3> axisDirections{{
+        QVector3D(1, 0, 0), QVector3D(0, 0, -1), QVector3D(0, 1, 0)}};
+    const std::array<QColor, 3> axisColors{{
+        QColor(245, 76, 73), QColor(90, 219, 114), QColor(70, 154, 255)}};
+    m_axisLabels = new QEntity(root);
+    for (int i = 0; i < 3; ++i) {
+        place(m_axes, axisMesh, metal(root, axisColors[i]), {},
+              QQuaternion::rotationTo(kUp, axisDirections[i]));
+        auto* label = new Qt3DExtras::QText2DEntity(m_axisLabels);
+        QFont font(QStringLiteral("Arial"));
+        font.setPixelSize(40);
+        font.setBold(true);
+        label->setFont(font);
+        label->setColor(axisColors[i]);
+        label->setText(QString(QChar('X' + i)));
+        label->setWidth(80);
+        label->setHeight(60);
+        m_axisLabelTransforms[i] = transform(label);
+        m_axisLabelTransforms[i]->setScale(1.8f);
+    }
+    const auto makeFloatingText = [root](Qt3DCore::QTransform** output) {
+        auto* label = new Qt3DExtras::QText2DEntity(root);
+        QFont font(QStringLiteral("Arial"));
+        font.setPixelSize(28);
+        font.setBold(true);
+        label->setFont(font);
+        label->setColor(QColor(240, 245, 255));
+        label->setWidth(720);
+        label->setHeight(48);
+        *output = transform(label);
+        (*output)->setScale(2.2f);
+        return label;
+    };
+    m_positionText = makeFloatingText(&m_positionTextTransform);
+    m_attitudeText = makeFloatingText(&m_attitudeTextTransform);
+
     auto* leftCheek = cheekMesh(-29, -17).renderer(root);
     auto* rightCheek = cheekMesh(17, 29).renderer(root);
     auto* flange = pinMesh(46, 38, 69, 8).renderer(root);
@@ -341,8 +388,10 @@ void StewartScene::updatePose(const Pose6& measured, const QVector<double>& legL
 {
     const QVector3D translation(measured.x, measured.z, -measured.y);
     const QQuaternion rotation = platformRotation(measured);
+    m_pose = measured;
     m_platform->setTranslation(translation);
     m_platform->setRotation(rotation);
+    updateLabels();
 
     for (int i = 0; i < 6; ++i) {
         Leg& leg = m_legs[i];
@@ -374,6 +423,64 @@ void StewartScene::updatePose(const Pose6& measured, const QVector<double>& legL
             m_ghostLegs[i]->setRotation(QQuaternion::rotationTo(kUp, span.normalized()));
             m_ghostLegs[i]->setScale3D({1, span.length(), 1});
         }
+    }
+}
+
+void StewartScene::setAxesVisible(bool visible)
+{
+    m_axes->setEnabled(visible);
+    m_axisLabels->setEnabled(visible);
+}
+
+void StewartScene::setPositionVisible(bool visible) { m_positionText->setEnabled(visible); }
+void StewartScene::setAttitudeVisible(bool visible) { m_attitudeText->setEnabled(visible); }
+
+void StewartScene::setPoseCurrent(bool current)
+{
+    if (m_poseCurrent != current) {
+        m_poseCurrent = current;
+        updateLabels();
+    }
+}
+
+void StewartScene::setCameraPosition(const QVector3D& position, const QVector3D& up)
+{
+    m_cameraPosition = position;
+    m_cameraUp = up;
+    updateLabels();
+}
+
+void StewartScene::updateLabels()
+{
+    const QVector3D center(m_pose.x, m_pose.z, -m_pose.y);
+    const QQuaternion rotation = platformRotation(m_pose);
+    const QVector3D toCamera = m_cameraPosition - center;
+    const QVector3D facing = toCamera.lengthSquared() > 1e-6f
+        ? toCamera.normalized() : QVector3D(0, 0, 1);
+    QVector3D right = QVector3D::crossProduct(m_cameraUp, facing).normalized();
+    if (right.lengthSquared() < 1e-6f) right = QVector3D(1, 0, 0);
+    const QVector3D up = QVector3D::crossProduct(facing, right).normalized();
+    const QQuaternion billboard = QQuaternion::fromAxes(right, up, facing);
+    const QVector3D annotation = center + QVector3D(0, 190, 0);
+    m_positionTextTransform->setTranslation(annotation - right * 500.0f + up * 50.0f);
+    m_positionTextTransform->setRotation(billboard);
+    m_attitudeTextTransform->setTranslation(annotation - right * 500.0f);
+    m_attitudeTextTransform->setRotation(billboard);
+    const QString prefix = m_poseCurrent ? QString() : QStringLiteral("[held] ");
+    m_positionText->setText(QStringLiteral("%1Center (world)  X %2   Y %3   Z %4 mm")
+        .arg(prefix).arg(m_pose.x, 0, 'f', 2).arg(m_pose.y, 0, 'f', 2)
+        .arg(m_pose.z, 0, 'f', 2));
+    m_attitudeText->setText(QStringLiteral("%1Roll %2   Pitch %3   Yaw %4 deg")
+        .arg(prefix).arg(qRadiansToDegrees(m_pose.roll), 0, 'f', 2)
+        .arg(qRadiansToDegrees(m_pose.pitch), 0, 'f', 2)
+        .arg(qRadiansToDegrees(m_pose.yaw), 0, 'f', 2));
+    const std::array<QVector3D, 3> directions{{
+        QVector3D(1, 0, 0), QVector3D(0, 0, -1), QVector3D(0, 1, 0)}};
+    for (int i = 0; i < 3; ++i) {
+        const float labelDistance = i == 2 ? 270.0f : 335.0f;
+        m_axisLabelTransforms[i]->setTranslation(
+            center + rotation.rotatedVector(QVector3D(0, 125, 0) + directions[i] * labelDistance));
+        m_axisLabelTransforms[i]->setRotation(billboard);
     }
 }
 

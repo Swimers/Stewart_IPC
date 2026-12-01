@@ -88,8 +88,34 @@ void StewartView3D::buildScene()
     m_camController->setCamera(m_window->camera());
 
     m_scene = std::make_unique<StewartScene>(m_root);
+    const auto updateLabels = [this]() {
+        m_scene->setCameraPosition(m_window->camera()->position(), m_window->camera()->upVector());
+    };
+    connect(m_window->camera(), &Qt3DRender::QCamera::positionChanged, this, updateLabels);
+    connect(m_window->camera(), &Qt3DRender::QCamera::upVectorChanged, this, updateLabels);
+    updateLabels();
 
     m_window->setRootEntity(m_root);
+}
+
+void StewartView3D::setAxesVisible(bool visible)
+{
+    if (m_scene) m_scene->setAxesVisible(visible);
+}
+
+void StewartView3D::setPositionVisible(bool visible)
+{
+    if (m_scene) m_scene->setPositionVisible(visible);
+}
+
+void StewartView3D::setAttitudeVisible(bool visible)
+{
+    if (m_scene) m_scene->setAttitudeVisible(visible);
+}
+
+void StewartView3D::setPoseCurrent(bool current)
+{
+    if (m_scene) m_scene->setPoseCurrent(current);
 }
 
 void StewartView3D::positionCamera()

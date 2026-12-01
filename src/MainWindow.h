@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QElapsedTimer>
+#include <QFile>
 #include <QMainWindow>
 #include <QTableWidgetItem>
 #include <QTimer>
@@ -69,10 +70,15 @@ private:
     void chooseCsvPath(int platform);
     void updateCollectStatus(int platform, const QString& text);
     void insertCollectionSeparator(const QString& label);
-    void sendPacket(const QByteArray& packet, const QString& label);
+    bool sendPacket(const QByteArray& packet, const QString& label);
     void sendCustomPacket();
     void sendFollow3();
     void sendFollow6();
+    void loadMotionScript();
+    void startMotionScript();
+    void advanceMotionScript();
+    void stopMotionScript(const QString& reason);
+    bool saveScriptPoint();
     void browseCompensationModel();
     void loadCompensationModel();
     bool previewCompensation(bool showErrorDialog = false);
@@ -91,8 +97,16 @@ private:
     void onImuSampleUpdated(int channel, const imu::ImuSample& sample);
     void appendLog(const QString& direction, const QString& message);
     void updateFeedbackView(const rwcontrol::Feedback& feedback, const QHostAddress& sender, quint16 senderPort);
+    void startLowerEncoderZero();
+    void finishLowerEncoderZero();
+    void invalidateLowerEncoderZero();
+    void setLowerFkEnabled(bool enabled);
+    void editLowerFkGeometry();
+    void processLowerFk(const QVector<double>& absoluteLengths, bool updateUi);
+    void showLowerFkStatus(const QString& status);
     void handlePeriodicFeedback(const rwcontrol::Feedback& feedback, bool updateUi, int platform);
-    void updateLegTable(int platform, const rwcontrol::Feedback& feedback, const QVector<double>& lengths);
+    void updateLegTable(int platform, const rwcontrol::Feedback& feedback,
+                        const QVector<double>& increments, const QVector<double>& absoluteLengths);
     LegLengthParameters currentLegParameters() const;
     QString defaultCsvPath(int platform) const;
     quint8 currentCommandFromCombo(const QString& text) const;
@@ -136,6 +150,33 @@ private:
     std::array<QElapsedTimer, kPlatformCount> m_collectStatusClocks;
     std::array<qint64, kPlatformCount> m_lastPeriodicUiMs{{-1, -1}};
     QTimer m_imuUiTimer;
+    QTimer m_lowerEncoderZeroTimer;
+    struct ScriptPoint { QVector<float> values; quint8 speed = 1; };
+    QVector<ScriptPoint> m_scriptPoints;
+    QTimer m_scriptTimer;
+    QHostAddress m_scriptHost;
+    quint16 m_scriptPort = 0;
+    int m_scriptIndex = 0;
+    int m_scriptIntervalMs = 0;
+    bool m_scriptReturnHome = false;
+    bool m_scriptHomePhase = false;
+    bool m_scriptRunning = false;
+    QFile m_scriptCsv;
+    bool m_scriptSampling = false;
+    int m_scriptWindowMs = 0;
+    int m_scriptSampleCount = 0;
+    qint64 m_scriptLastSampleMs = 0;
+    std::array<double, 6> m_scriptLengthSums{};
+    QElapsedTimer m_scriptPointClock;
+    QVector<double> m_scriptHomeCounts;
+    LegLengthParameters m_scriptLegParameters;
+    std::unique_ptr<stewart::ForwardKinematics> m_scriptFk;
+    std::array<qint64, 6> m_lowerEncoderSums{};
+    int m_lowerEncoderSamples = 0;
+    QVector<double> m_lowerEncoderHomeCounts;
+    stewart::ForwardKinematics m_lowerFk{stewart::StewartGeometry{}};
+    QFile m_lowerFkCsv;
+    QElapsedTimer m_lowerFkFlushClock;
     stewart::PoseCompensator m_poseCompensator;
     stewart::PoseCompensator::Pose m_compensationOutput{};
     bool m_compensationOutsideRange = false;

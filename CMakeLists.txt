@@ -44,6 +44,10 @@ add_executable(RWCONTROL_QtHost
     src/viz3d/StewartScene.h
     src/viz3d/StewartView3D.cpp
     src/viz3d/StewartView3D.h
+    src/viz3d/realtime/RealtimePanel.cpp
+    src/viz3d/realtime/RealtimePanel.h
+    src/viz3d/realtime/CommandTrajectory.cpp
+    src/viz3d/realtime/CommandTrajectory.h
     src/chart/TimeSeriesChart.cpp
     src/chart/TimeSeriesChart.h
     src/chart/ChartPanel.cpp
@@ -66,6 +70,22 @@ target_link_libraries(RWCONTROL_QtHost PRIVATE
     Qt${QT_VERSION_MAJOR}::3DExtras
 )
 
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(CommandTrajectoryTest
+        tests_realtime/CommandTrajectoryTest.cpp
+        src/viz3d/realtime/CommandTrajectory.cpp
+        src/geometry/StewartGeometry.cpp
+        src/kinematics/ForwardKinematics.cpp
+    )
+    target_include_directories(CommandTrajectoryTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(CommandTrajectoryTest PRIVATE Qt${QT_VERSION_MAJOR}::Core Qt${QT_VERSION_MAJOR}::Gui)
+    if(MSVC)
+        target_compile_options(CommandTrajectoryTest PRIVATE /source-charset:utf-8 /execution-charset:utf-8)
+    endif()
+    add_test(NAME CommandTrajectoryTest COMMAND CommandTrajectoryTest)
+endif()
+
 if(MSVC)
     # /utf-8 alone isn't enough on some VS2017 14.16 toolsets running on a CN
     # Windows host — cl.exe still reads source as cp936. Spelling out the two
@@ -84,14 +104,18 @@ if(WIN32)
 endif()
 
 add_custom_command(TARGET RWCONTROL_QtHost POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:RWCONTROL_QtHost>/config"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:RWCONTROL_QtHost>/config/fnn" "$<TARGET_FILE_DIR:RWCONTROL_QtHost>/config/motion"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        "${CMAKE_CURRENT_SOURCE_DIR}/config/sine_motion_presets.json"
-        "$<TARGET_FILE_DIR:RWCONTROL_QtHost>/config/sine_motion_presets.json"
+        "${CMAKE_CURRENT_SOURCE_DIR}/config/motion/sine_motion_presets.json"
+        "$<TARGET_FILE_DIR:RWCONTROL_QtHost>/config/motion/sine_motion_presets.json"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        "${CMAKE_CURRENT_SOURCE_DIR}/config/pose_compensation_model.json"
-        "$<TARGET_FILE_DIR:RWCONTROL_QtHost>/config/pose_compensation_model.json"
+        "${CMAKE_CURRENT_SOURCE_DIR}/config/fnn/pose_compensation_model.json"
+        "$<TARGET_FILE_DIR:RWCONTROL_QtHost>/config/fnn/pose_compensation_model.json"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        "${CMAKE_CURRENT_SOURCE_DIR}/config/aqpso_sofnn_attitude_compensation_model.json"
-        "$<TARGET_FILE_DIR:RWCONTROL_QtHost>/config/aqpso_sofnn_attitude_compensation_model.json"
+        "${CMAKE_CURRENT_SOURCE_DIR}/config/fnn/aqpso_sofnn_attitude_compensation_model.json"
+        "$<TARGET_FILE_DIR:RWCONTROL_QtHost>/config/fnn/aqpso_sofnn_attitude_compensation_model.json"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_CURRENT_SOURCE_DIR}/config/motion/motion_script_example.json"
+        "${CMAKE_CURRENT_SOURCE_DIR}/config/motion/motion_script_roll_pitch_grid.json"
+        "$<TARGET_FILE_DIR:RWCONTROL_QtHost>/config/motion"
 )

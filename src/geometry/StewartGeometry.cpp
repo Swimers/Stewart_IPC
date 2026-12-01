@@ -21,14 +21,24 @@ constexpr StewartGeometry::JointArray kPlatformJoints{{
 
 } // namespace
 
+StewartGeometry::StewartGeometry()
+    : StewartGeometry(kBaseJoints, kPlatformJoints)
+{
+}
+
+StewartGeometry::StewartGeometry(const JointArray& base, const JointArray& platform)
+    : m_base(base), m_platform(platform)
+{
+}
+
 const StewartGeometry::JointArray& StewartGeometry::baseJoints() const
 {
-    return kBaseJoints;
+    return m_base;
 }
 
 const StewartGeometry::JointArray& StewartGeometry::platformJoints() const
 {
-    return kPlatformJoints;
+    return m_platform;
 }
 
 QVector<double> StewartGeometry::homeLegLengths() const
@@ -41,40 +51,21 @@ QVector<double> StewartGeometry::homeLegLengths() const
     for (int i = 0; i < 6; ++i) {
         const double dx = platform[i][0] - base[i][0];
         const double dy = platform[i][1] - base[i][1];
-        lengths.append(std::sqrt(dx * dx + dy * dy + homeHeightMm * homeHeightMm));
+        const double dz = homeHeightMm + platform[i][2] - base[i][2];
+        lengths.append(std::sqrt(dx * dx + dy * dy + dz * dz));
     }
     return lengths;
 }
 
 bool StewartGeometry::validate(QString* error) const
 {
-    auto fail = [&](const QString& msg) {
-        if (error != nullptr) {
-            *error = msg;
-        }
-        return false;
-    };
-
-    if (lowerRadiusMm <= 0.0) {
-        return fail("\u4E0B\u5E73\u53F0\u94F0\u70B9\u5706\u534A\u5F84\u5FC5\u987B\u5927\u4E8E 0");
-    }
-    if (upperRadiusMm <= 0.0) {
-        return fail("\u4E0A\u5E73\u53F0\u94F0\u70B9\u5706\u534A\u5F84\u5FC5\u987B\u5927\u4E8E 0");
-    }
-    if (homeHeightMm <= 0.0) {
-        return fail("\u521D\u59CB\u9AD8\u5EA6\u5FC5\u987B\u5927\u4E8E 0");
-    }
-    if (legMinMm <= 0.0 || legMaxMm <= legMinMm) {
-        return fail("\u817F\u957F\u8303\u56F4\u975E\u6CD5\uFF08\u8981\u6C42 0 < legMin < legMax\uFF09");
-    }
-
-    const auto homeLengths = homeLegLengths();
-    for (double l : homeLengths) {
-        if (l < legMinMm || l > legMaxMm) {
-            return fail(QString::fromUtf8("\xE5\x88\x9D\xE5\xA7\x8B\xE5\xA7\xBF\xE6\x80\x81\xE4\xB8\x8B\xE8\x85\xBF\xE9\x95\xBF %1 mm \xE8\xB6\x8A\xE7\x95\x8C [%2, %3]")
-                            .arg(l, 0, 'f', 2)
-                            .arg(legMinMm)
-                            .arg(legMaxMm));
+    const auto lengths = homeLegLengths();
+    for (int leg = 0; leg < lengths.size(); ++leg) {
+        if (!std::isfinite(lengths[leg]) || lengths[leg] <= 0.0) {
+            if (error) {
+                *error = QString::fromUtf8("第 %1 腿的零位铰点间距无效").arg(leg + 1);
+            }
+            return false;
         }
     }
 

@@ -33,6 +33,10 @@ public:
     void updatePose(const Pose6& measured,
                     const QVector<double>& legLengthsMm,
                     const std::optional<Pose6>& ghost);
+    void setAxesVisible(bool visible);
+    void setPositionVisible(bool visible);
+    void setAttitudeVisible(bool visible);
+    void setPoseCurrent(bool current);
 
 private:
     void buildScene();

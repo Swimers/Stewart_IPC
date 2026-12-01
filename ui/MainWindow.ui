@@ -96,8 +96,32 @@
     <item>
      <widget class="QTabWidget" name="tabWidget">
       <property name="currentIndex">
-       <number>1</number>
+       <number>2</number>
       </property>
+      <widget class="QWidget" name="scriptTab">
+       <attribute name="title"><string>脚本控制</string></attribute>
+       <layout class="QVBoxLayout" name="scriptLayout">
+        <item><layout class="QHBoxLayout" name="scriptFileLayout">
+         <item><widget class="QLabel" name="scriptFileLabel"><property name="text"><string>脚本文件</string></property></widget></item>
+         <item><widget class="QLineEdit" name="scriptPathEdit"><property name="readOnly"><bool>true</bool></property></widget></item>
+         <item><widget class="QPushButton" name="scriptLoadButton"><property name="text"><string>选择并加载</string></property></widget></item>
+        </layout></item>
+        <item><layout class="QHBoxLayout" name="scriptSettingsLayout">
+         <item><widget class="QLabel" name="scriptIntervalLabel"><property name="text"><string>发送后等待（秒）</string></property></widget></item>
+         <item><widget class="QDoubleSpinBox" name="scriptIntervalSpin"><property name="minimum"><double>0.100000000000000</double></property><property name="maximum"><double>86400.000000000000000</double></property><property name="value"><double>10.000000000000000</double></property></widget></item>
+         <item><widget class="QCheckBox" name="scriptHomeCheck"><property name="text"><string>每点后到中位（0x78）</string></property></widget></item>
+         <item><widget class="QPushButton" name="scriptStartButton"><property name="text"><string>开始</string></property></widget></item>
+         <item><widget class="QPushButton" name="scriptStopButton"><property name="text"><string>停止脚本</string></property></widget></item>
+        </layout></item>
+        <item><layout class="QHBoxLayout" name="scriptSaveLayout">
+         <item><widget class="QCheckBox" name="scriptSaveCheck"><property name="text"><string>保存下平台静态点</string></property></widget></item>
+         <item><widget class="QLabel" name="scriptWindowLabel"><property name="text"><string>末尾均值窗口（秒）</string></property></widget></item>
+         <item><widget class="QDoubleSpinBox" name="scriptWindowSpin"><property name="minimum"><double>0.100000000000000</double></property><property name="maximum"><double>86400.000000000000000</double></property><property name="value"><double>2.000000000000000</double></property></widget></item>
+        </layout></item>
+        <item><widget class="QLabel" name="scriptStatusLabel"><property name="text"><string>请加载 JSON 脚本；等待时间不代表已到位。</string></property></widget></item>
+        <item><widget class="QPlainTextEdit" name="scriptPreview"><property name="readOnly"><bool>true</bool></property></widget></item>
+       </layout>
+      </widget>
       <widget class="QWidget" name="basicTab">
        <attribute name="title">
         <string>基础控制</string>
@@ -1406,7 +1430,7 @@
              <item row="7" column="2" colspan="2">
               <widget class="QLabel" name="sineFirmwareHintLabel">
                <property name="text">
-                <string>T 和相位单位请按固件定义填写</string>
+                <string>3D 轨迹按周期秒、相位度、时间参数为起点计算，固件语义需确认</string>
                </property>
               </widget>
              </item>
@@ -1737,7 +1761,7 @@
            <item row="0" column="6">
             <widget class="QLabel" name="offsetLabel">
              <property name="text">
-              <string>零点偏移</string>
+              <string>上平台零点偏移 (mm)</string>
              </property>
             </widget>
            </item>
@@ -1754,6 +1778,150 @@
              </property>
              <property name="value">
               <double>10.000000000000000</double>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="0">
+            <widget class="QLabel" name="lowerLegScaleLabel">
+             <property name="text">
+              <string>下平台尺度 k</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="1">
+            <widget class="QDoubleSpinBox" name="lowerLegScaleSpinBox">
+             <property name="decimals">
+              <number>6</number>
+             </property>
+             <property name="minimum">
+              <double>0.000001</double>
+             </property>
+             <property name="singleStep">
+              <double>0.01</double>
+             </property>
+             <property name="value">
+              <double>1.0</double>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="2">
+            <widget class="QLabel" name="lowerLegDirectionLabel">
+             <property name="text">
+              <string>下平台方向 σ</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="3" colspan="2">
+            <widget class="QComboBox" name="lowerLegDirectionCombo">
+             <item>
+              <property name="text">
+               <string>+1（计数增加时伸长）</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>−1（计数增加时缩短）</string>
+              </property>
+             </item>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QGroupBox" name="lowerEncoderZeroGroup">
+          <property name="title">
+           <string>下平台编码器归零</string>
+          </property>
+          <layout class="QHBoxLayout" name="lowerEncoderZeroLayout">
+           <item>
+            <widget class="QPushButton" name="lowerEncoderZeroButton">
+             <property name="text">
+              <string>采样归零</string>
+             </property>
+             <property name="toolTip">
+              <string>向下平台发送零位指令并等待 695 mm 姿态停稳后，点击采样归零。</string>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QLabel" name="lowerEncoderZeroStatusLabel">
+             <property name="text">
+              <string>尚未归零</string>
+             </property>
+             <property name="wordWrap">
+              <bool>true</bool>
+             </property>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QGroupBox" name="lowerFkGroup">
+          <property name="title">
+           <string>下平台正运动学</string>
+          </property>
+          <layout class="QGridLayout" name="lowerFkLayout">
+           <item row="0" column="0" colspan="2">
+            <widget class="QCheckBox" name="lowerFkEnabledCheckBox">
+             <property name="text">
+              <string>启用正解并保存位姿 CSV</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="2">
+            <widget class="QPushButton" name="lowerFkGeometryButton">
+             <property name="text">
+              <string>编辑铰点坐标</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="0">
+            <widget class="QLabel" name="lowerFkCsvPathLabel">
+             <property name="text">
+              <string>位姿 CSV</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="1">
+            <widget class="QLineEdit" name="lowerFkCsvPathLineEdit">
+             <property name="placeholderText">
+              <string>留空自动新建 pose_lower_*.csv</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="2">
+            <widget class="QPushButton" name="lowerFkBrowseButton">
+             <property name="text">
+              <string>选择新文件</string>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="0" colspan="3">
+            <widget class="QLabel" name="lowerFkStatusLabel">
+             <property name="text">
+              <string>正解未启用</string>
+             </property>
+             <property name="wordWrap">
+              <bool>true</bool>
+             </property>
+            </widget>
+           </item>
+           <item row="3" column="0" colspan="3">
+            <widget class="QLabel" name="lowerFkPositionLabel">
+             <property name="toolTip">
+              <string>Z 为从底座坐标原点量起的绝对高度，标称零位为 695 mm。</string>
+             </property>
+             <property name="text">
+              <string>X: -   Y: -   Z: -  mm</string>
+             </property>
+            </widget>
+           </item>
+           <item row="4" column="0" colspan="3">
+            <widget class="QLabel" name="lowerFkAttitudeLabel">
+             <property name="text">
+              <string>Roll: -   Pitch: -   Yaw: -  deg</string>
              </property>
             </widget>
            </item>
@@ -1936,7 +2104,7 @@
                 <number>6</number>
                </property>
                <property name="columnCount">
-                <number>4</number>
+                <number>5</number>
                </property>
                <row/>
                <row/>
@@ -1961,7 +2129,12 @@
                </column>
                <column>
                 <property name="text">
-                 <string>腿长 L(mm)</string>
+                 <string>腿长增量 (mm)</string>
+                </property>
+               </column>
+               <column>
+                <property name="text">
+                 <string>绝对腿长 (mm)</string>
                 </property>
                </column>
               </widget>
@@ -2006,7 +2179,7 @@
                </column>
                <column>
                 <property name="text">
-                 <string>腿长 L(mm)</string>
+                 <string>腿长增量 (mm)</string>
                 </property>
                </column>
               </widget>
@@ -2229,7 +2402,10 @@
        <attribute name="title">
         <string>3D 可视化</string>
        </attribute>
-       <layout class="QVBoxLayout" name="viz3dLayout">
+       <layout class="QHBoxLayout" name="viz3dLayout">
+        <item>
+         <widget class="stewart::RealtimePanel" name="realtimePanel" native="true"/>
+        </item>
         <item>
          <layout class="QVBoxLayout" name="viz3dRightLayout">
           <item>
@@ -2348,6 +2524,12 @@
   </widget>
  </widget>
  <customwidgets>
+  <customwidget>
+   <class>stewart::RealtimePanel</class>
+   <extends>QWidget</extends>
+   <header>viz3d/realtime/RealtimePanel.h</header>
+   <container>1</container>
+  </customwidget>
   <customwidget>
    <class>stewart::StewartView3D</class>
    <extends>QWidget</extends>

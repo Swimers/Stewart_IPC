@@ -3,7 +3,6 @@
 #include <QtMath>
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 
 namespace stewart {
@@ -30,13 +29,10 @@ void rotZYX(double roll, double pitch, double yaw, double R[9])
     R[8] = cp * cr;
 }
 
-double legLengthFromPose(const StewartGeometry& g, int i, const double q[6])
+double legLengthFromPose(const StewartGeometry& g, int i, const double q[6], const double R[9])
 {
     const auto& base = g.baseJoints()[i];
     const auto& platform = g.platformJoints()[i];
-    double R[9];
-    rotZYX(q[3], q[4], q[5], R);
-
     const double px = platform[0];
     const double py = platform[1];
     const double pz = platform[2];
@@ -82,10 +78,12 @@ QVector<double> ForwardKinematics::legLengthsFor(const StewartGeometry& g,
                                                  const Pose6& pose)
 {
     const double q[6] = { pose.x, pose.y, pose.z, pose.roll, pose.pitch, pose.yaw };
+    double R[9];
+    rotZYX(q[3], q[4], q[5], R);
     QVector<double> lengths;
     lengths.reserve(6);
     for (int i = 0; i < 6; ++i) {
-        lengths.append(legLengthFromPose(g, i, q));
+        lengths.append(legLengthFromPose(g, i, q, R));
     }
     return lengths;
 }
@@ -94,9 +92,10 @@ void ForwardKinematics::evaluateResiduals(const double q[6],
                                           const QVector<double>& meas,
                                           double r[6]) const
 {
+    double R[9];
+    rotZYX(q[3], q[4], q[5], R);
     for (int i = 0; i < 6; ++i) {
-        const double measLen = i < meas.size() ? meas[i] : 0.0;
-        r[i] = legLengthFromPose(m_geom, i, q) - measLen;
+        r[i] = legLengthFromPose(m_geom, i, q, R) - meas[i];
     }
 }
 
@@ -185,6 +184,11 @@ bool ForwardKinematics::solveDamped(double A[6][6], const double b[6],
 
 Pose6 ForwardKinematics::solve(const QVector<double>& legLengthsMm)
 {
+    if (legLengthsMm.size() != 6 || std::any_of(legLengthsMm.cbegin(), legLengthsMm.cend(),
+            [](double length) { return !std::isfinite(length) || length <= 0.0; })) {
+        return {};
+    }
+
     double q[6] = {
         m_seed.x, m_seed.y, m_seed.z,
         m_seed.roll, m_seed.pitch, m_seed.yaw
