@@ -117,6 +117,8 @@
          <item><widget class="QCheckBox" name="scriptSaveCheck"><property name="text"><string>保存下平台静态点</string></property></widget></item>
          <item><widget class="QLabel" name="scriptWindowLabel"><property name="text"><string>末尾均值窗口（秒）</string></property></widget></item>
          <item><widget class="QDoubleSpinBox" name="scriptWindowSpin"><property name="minimum"><double>0.100000000000000</double></property><property name="maximum"><double>86400.000000000000000</double></property><property name="value"><double>2.000000000000000</double></property></widget></item>
+         <item><widget class="QLabel" name="scriptImuLabel"><property name="text"><string>IMU 通道</string></property></widget></item>
+         <item><widget class="QComboBox" name="scriptImuCombo"><item><property name="text"><string>不保存 IMU</string></property></item><item><property name="text"><string>IMU 1</string></property></item><item><property name="text"><string>IMU 2</string></property></item><item><property name="text"><string>IMU 3</string></property></item><item><property name="text"><string>IMU 4</string></property></item></widget></item>
         </layout></item>
         <item><widget class="QLabel" name="scriptStatusLabel"><property name="text"><string>请加载 JSON 脚本；等待时间不代表已到位。</string></property></widget></item>
         <item><widget class="QPlainTextEdit" name="scriptPreview"><property name="readOnly"><bool>true</bool></property></widget></item>

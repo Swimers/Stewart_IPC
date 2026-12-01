@@ -426,6 +426,7 @@ void MainWindow::setupConnections()
         connect(widgets.closeButton, &QPushButton::clicked, this, [this, channel]() { closeImu(channel); });
         connect(widgets.configButton, &QPushButton::clicked, this, [this, channel]() { configureImu(channel); });
         connect(widgets.protocolCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this, channel](int) {
+            if (m_scriptRunning && channel == m_scriptImuChannel) stopMotionScript(QString::fromUtf8("IMU 协议已更改，脚本已停止"));
             const imu::ImuProtocol protocol = currentImuProtocol(channel);
             m_imus[channel]->setProtocol(protocol);
             m_imuWidgets[channel].configButton->setEnabled(protocol != imu::ImuProtocol::AnoDt);
@@ -437,6 +438,7 @@ void MainWindow::setupConnections()
                       QString::fromUtf8("串口已打开: %1 @ %2").arg(portName).arg(baudRate));
         });
         connect(client, &imu::ImuSerialClient::closed, this, [this, channel]() {
+            if (m_scriptRunning && channel == m_scriptImuChannel) stopMotionScript(QString::fromUtf8("IMU 已断开，脚本已停止"));
             m_imuWidgets[channel].statusLabel->setText(QString::fromUtf8("未连接"));
             appendLog(QString::fromUtf8("IMU%1").arg(channel + 1), QString::fromUtf8("串口已关闭"));
         });
@@ -867,9 +869,18 @@ void MainWindow::startMotionScript()
         QMessageBox::warning(this, QString::fromUtf8("脚本为空"), QString::fromUtf8("请先加载脚本。"));
         return;
     }
+    if (!ui->scriptSaveCheck->isChecked() && ui->scriptImuCombo->currentIndex() != 0) {
+        QMessageBox::warning(this, QString::fromUtf8("未启用保存"), QString::fromUtf8("保存 IMU 姿态前请勾选保存下平台静态点。"));
+        return;
+    }
     if (!ensureUdpBound() || !targetEndpoint(&m_scriptHost, &m_scriptPort)) return;
     if (ui->scriptSaveCheck->isChecked()) {
         QString error;
+        m_scriptImuChannel = ui->scriptImuCombo->currentIndex() - 1;
+        if (m_scriptImuChannel >= 0 && !m_imus[m_scriptImuChannel]->isOpen()) {
+            QMessageBox::warning(this, QString::fromUtf8("IMU 未连接"), QString::fromUtf8("请先打开所选 IMU 通道。"));
+            return;
+        }
         if (m_scriptHost != QHostAddress(QStringLiteral("192.168.31.88")) || m_scriptPort != 8080
             || platformForSender(QHostAddress(QStringLiteral("192.168.31.88")), 8080) != LowerPlatform
             || m_lowerEncoderHomeCounts.size() != 6 || m_lowerEncoderZeroTimer.isActive()
@@ -888,7 +899,7 @@ void MainWindow::startMotionScript()
             QMessageBox::warning(this, QString::fromUtf8("无法创建文件"), m_scriptCsv.errorString());
             return;
         }
-        const QByteArray header("index,z_cmd_mm,a_cmd_deg,b_cmd_deg,c_cmd_deg,x_cmd_mm,y_cmd_mm,speed,L1_mm,L2_mm,L3_mm,L4_mm,L5_mm,L6_mm,x_mm,y_mm,z_mm,roll_deg,pitch_deg,yaw_deg,samples\n");
+        const QByteArray header("index,z_cmd_mm,a_cmd_deg,b_cmd_deg,c_cmd_deg,x_cmd_mm,y_cmd_mm,speed,L1_mm,L2_mm,L3_mm,L4_mm,L5_mm,L6_mm,x_mm,y_mm,z_mm,roll_deg,pitch_deg,yaw_deg,imu_roll_deg,imu_pitch_deg,imu_yaw_deg,samples\n");
         if (m_scriptCsv.write(header) != header.size() || !m_scriptCsv.flush()) {
             const QString errorText = m_scriptCsv.errorString(); m_scriptCsv.close();
             QMessageBox::warning(this, QString::fromUtf8("写入失败"), errorText); return;
@@ -898,6 +909,9 @@ void MainWindow::startMotionScript()
         m_scriptFk.reset(new stewart::ForwardKinematics(m_lowerFk.geometry()));
         m_scriptFk->setMaxIterations(60);
         m_scriptWindowMs = qRound(ui->scriptWindowSpin->value() * 1000.0);
+        m_scriptImuProtocol = imu::ImuProtocol::Auto;
+    } else {
+        m_scriptImuChannel = -1;
     }
     m_scriptIndex = 0;
     m_scriptIntervalMs = qRound(ui->scriptIntervalSpin->value() * 1000.0);
@@ -910,6 +924,7 @@ void MainWindow::startMotionScript()
     ui->scriptHomeCheck->setEnabled(false);
     ui->scriptSaveCheck->setEnabled(false);
     ui->scriptWindowSpin->setEnabled(false);
+    ui->scriptImuCombo->setEnabled(false);
     advanceMotionScript();
 }
 
@@ -927,6 +942,7 @@ void MainWindow::stopMotionScript(const QString& reason)
     ui->scriptHomeCheck->setEnabled(true);
     ui->scriptSaveCheck->setEnabled(true);
     ui->scriptWindowSpin->setEnabled(true);
+    ui->scriptImuCombo->setEnabled(true);
     ui->scriptStatusLabel->setText(reason);
     appendLog("SYS", reason);
 }
@@ -959,6 +975,11 @@ void MainWindow::advanceMotionScript()
             m_scriptLengthSums.fill(0.0);
             m_scriptSampleCount = 0;
             m_scriptLastSampleMs = -1;
+            m_scriptImuSamples = 0;
+            m_scriptImuLastMs = -1;
+            m_scriptImuSin.fill(0.0);
+            m_scriptImuCos.fill(0.0);
+            if (m_scriptImuChannel >= 0) m_scriptImuLastFrameCount = m_imus[m_scriptImuChannel]->latest().angleFrameCount;
             m_scriptSampling = true;
             m_scriptPointClock.restart();
         }
@@ -976,6 +997,10 @@ bool MainWindow::saveScriptPoint()
         stopMotionScript(QString::fromUtf8("静态采样失败：样本不足或反馈中断，未写入当前点"));
         return false;
     }
+    if (m_scriptImuChannel >= 0 && (!m_imus[m_scriptImuChannel]->isOpen() || m_scriptImuSamples < 5 || m_scriptImuLastMs < 0 || m_scriptPointClock.elapsed() - m_scriptImuLastMs > 1000)) {
+        stopMotionScript(QString::fromUtf8("IMU 姿态采样不足或反馈中断，未写入当前点"));
+        return false;
+    }
     QVector<double> lengths;
     for (double sum : m_scriptLengthSums) lengths.append(sum / m_scriptSampleCount);
     const auto pose = m_scriptFk->solve(lengths);
@@ -989,6 +1014,14 @@ bool MainWindow::saveScriptPoint()
     fields << QString::number(point.speed);
     for (double value : lengths) fields << QString::number(value, 'f', 6);
     for (double value : {pose.x, pose.y, pose.z, qRadiansToDegrees(pose.roll), qRadiansToDegrees(pose.pitch), qRadiansToDegrees(pose.yaw)}) fields << QString::number(value, 'f', 6);
+    for (int axis = 0; axis < 3; ++axis) {
+        if (m_scriptImuChannel < 0) { fields << QString(); continue; }
+        if (std::hypot(m_scriptImuSin[axis], m_scriptImuCos[axis]) < 1e-6 * m_scriptImuSamples) {
+            stopMotionScript(QString::fromUtf8("IMU 角度均值不确定，未写入当前点"));
+            return false;
+        }
+        fields << QString::number(qRadiansToDegrees(std::atan2(m_scriptImuSin[axis], m_scriptImuCos[axis])), 'f', 6);
+    }
     fields << QString::number(m_scriptSampleCount);
     const QByteArray row = (fields.join(QLatin1Char(',')) + QLatin1Char('\n')).toUtf8();
     if (m_scriptCsv.write(row) != row.size() || !m_scriptCsv.flush()) {
@@ -1433,6 +1466,30 @@ void MainWindow::onImuSampleUpdated(int channel, const imu::ImuSample& sample)
 {
     if (channel < 0 || channel >= kImuChannelCount) {
         return;
+    }
+
+    if (m_scriptSampling && channel == m_scriptImuChannel && sample.hasAngle
+        && sample.angleFrameCount != m_scriptImuLastFrameCount) {
+        m_scriptImuLastFrameCount = sample.angleFrameCount;
+        if (sample.protocol == imu::ImuProtocol::Hwt6033 || sample.protocol == imu::ImuProtocol::AnoDt) {
+            if (m_scriptImuProtocol != imu::ImuProtocol::Auto && m_scriptImuProtocol != sample.protocol) {
+                stopMotionScript(QString::fromUtf8("IMU 数据协议发生变化，脚本已停止"));
+            } else {
+                m_scriptImuProtocol = sample.protocol;
+                const qint64 elapsed = m_scriptPointClock.elapsed();
+                bool valid = elapsed >= m_scriptIntervalMs - m_scriptWindowMs && elapsed <= m_scriptIntervalMs;
+                for (double angle : sample.angleDeg) valid = valid && std::isfinite(angle);
+                if (valid) {
+                    for (int axis = 0; axis < 3; ++axis) {
+                        const double radians = qDegreesToRadians(sample.angleDeg[axis]);
+                        m_scriptImuSin[axis] += std::sin(radians);
+                        m_scriptImuCos[axis] += std::cos(radians);
+                    }
+                    ++m_scriptImuSamples;
+                    m_scriptImuLastMs = elapsed;
+                }
+            }
+        }
     }
 
     auto& state = m_imuStates[channel];

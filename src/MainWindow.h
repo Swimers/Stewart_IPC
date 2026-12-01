@@ -171,6 +171,13 @@ private:
     QVector<double> m_scriptHomeCounts;
     LegLengthParameters m_scriptLegParameters;
     std::unique_ptr<stewart::ForwardKinematics> m_scriptFk;
+    int m_scriptImuChannel = -1;
+    int m_scriptImuSamples = 0;
+    qint64 m_scriptImuLastMs = -1;
+    quint64 m_scriptImuLastFrameCount = 0;
+    imu::ImuProtocol m_scriptImuProtocol = imu::ImuProtocol::Auto;
+    std::array<double, 3> m_scriptImuSin{};
+    std::array<double, 3> m_scriptImuCos{};
     std::array<qint64, 6> m_lowerEncoderSums{};
     int m_lowerEncoderSamples = 0;
     QVector<double> m_lowerEncoderHomeCounts;
