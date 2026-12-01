@@ -121,6 +121,8 @@ output/
 results/
 logs/
 data/
+# Keep source files out of the collected-data ignore rule.
+!/src/data/
 __pycache__/
 
 # ------------------------------------------------------------
