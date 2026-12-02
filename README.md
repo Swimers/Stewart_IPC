@@ -2,24 +2,22 @@
 
 这是基于 `RWCONTROL通信协议文档V1.0.5.pdf` 重新设计的 Qt/C++ 上位机项目。界面使用独立 `.ui` 文件，协议、通信、采集保存都拆在独立模块中。
 
+## Windows 发行版 0.2.0
+
+解压整个 ZIP，在解压目录启动 `RWCONTROL_QtHost.exe`。模型位于 `config/fnn`，脚本和运动预设位于 `config/motion`。可在终端执行 `.\RWCONTROL_QtHost.exe --selftest`，退出码 0 表示模型参考样本和正解自检通过。
+
+下平台曲线页显示腿长增量、电机原始通道转矩、正解位姿及目标与实测绝对腿长。位姿需要开启正解，绝对腿长需要归零。发送到当前下平台的可解释运动指令提供目标曲线。默认腿长和位姿文件保存到当前用户的文档目录，界面可指定其他路径。
+
 ## 项目结构
 
-```text
-RWCONTROL_QtHost
-├─ CMakeLists.txt
-├─ ui
-│  └─ MainWindow.ui              # 纯界面布局
-└─ src
-   ├─ main.cpp
-   ├─ MainWindow.h/.cpp          # 界面绑定和交互编排
-   ├─ protocol
-   │  └─ RwProtocol.h/.cpp       # 组包、拆包、CRC、反馈解析
-   ├─ device
-   │  └─ UdpClient.h/.cpp        # QUdpSocket 封装
-   └─ data
-      ├─ LegLengthCalculator.*   # 电机位置 -> 腿长
-      └─ CsvRecorder.*           # 持续采集落 CSV
-```
+| 目录 | 职责 |
+|---|---|
+| `src/protocol`、`src/device` | RWCONTROL 帧编解码、UDP 和四路 IMU 串口 |
+| `src/geometry`、`src/kinematics`、`src/compensation` | Stewart 几何、正解、位姿补偿 |
+| `src/data` | 编码器归零、腿长换算、脚本步序、目标状态、有界顺序写盘 |
+| `src/chart`、`src/viz3d` | 四类曲线、指令轨迹和三维显示 |
+| `ui`、`src/MainWindow*.cpp` | Qt 窗口布局、命令发送、脚本交互、设备和采集会话编排 |
+| `config`、`tests_realtime`、`Test` | 模型及运动预设、自动化测试和 UDP 模拟器 |
 
 ## 已实现功能
 
@@ -84,7 +82,7 @@ L_i  = L_i,0 + ΔL_i
 几何腿长的残差迭代求位姿，姿态采用 ZYX 顺序。界面显示 XYZ（mm）、Roll/Pitch/Yaw（度）
 以及收敛状态、残差范数和迭代次数。Z 为绝对高度，CSV 同时保存相对 695 mm 零位的 Z。
 
-正解 CSV 由复选框独立启停。路径留空时在程序目录新建 `pose_lower_*.csv`，
+正解 CSV 由复选框独立启停。路径留空时在用户文档目录新建 `pose_lower_*.csv`，
 指定路径时请选择新文件。未收敛的行保留诊断字段，位姿字段留空。
 腿长 CSV 中的旧位姿列仅保留列名和位置，位姿结果写入独立文件。
 
@@ -92,8 +90,8 @@ L_i  = L_i,0 + ΔL_i
 
 要求：
 
-- Qt 5.15+ 或 Qt 6.x
-- CMake 3.20+
+- Windows 发行包使用 Qt 5.12.2 / MSVC 2017 x64
+- CMake 3.17.1+
 - MSVC 或 MinGW
 
 在 Qt Creator 中直接打开 `CMakeLists.txt` 最简单。
@@ -109,12 +107,17 @@ L_i  = L_i,0 + ΔL_i
 命令行示例：
 
 ```powershell
-cd E:\WeChat\xwechat_files\wxid_i0khs8iit1mf22_a60c\msg\file\2026-05\万里_stewart\RWCONTROL_QtHost
-cmake -S . -B build -DCMAKE_PREFIX_PATH="C:\Qt\6.7.0\msvc2019_64"
+cmake -S . -B build -DCMAKE_PREFIX_PATH="$env:QT_ROOT"
 cmake --build build --config Release
 ```
 
-如果 Qt 已经在环境变量中，通常不需要 `CMAKE_PREFIX_PATH`。
+在已设置所选 Qt 工具链的环境中，用 `ctest --test-dir build -C Release --output-on-failure` 执行测试。仅构建算法库、轨迹和记录会话测试时，在配置命令中添加 `-DBUILD_DESKTOP=OFF`。
+
+Windows MSVC 发行包可从 Release 构建目录重建。将 `QT_ROOT` 指向该构建使用的 Qt 安装目录，`VC_CRT_DIR` 指向相同架构的 MSVC 可再发行 CRT DLL 目录，`QT_LICENSES` 指向 Qt 安装中的 Licenses 目录。
+
+```powershell
+.\tools\package_windows.ps1 -BuildDir build -QtBin "$env:QT_ROOT\bin" -CrtDir "$env:VC_CRT_DIR" -QtLicenses "$env:QT_LICENSES" -OutputZip "dist\RWCONTROL_QtHost-0.2.0-windows-x64.zip"
+```
 
 ## 设计约束
 
@@ -122,10 +125,10 @@ cmake --build build --config Release
 - `RwProtocol` 不依赖 UI，可以单独做协议测试。
 - `UdpClient` 不解析协议，只负责 UDP 收发。
 - `CsvRecorder` 不关心界面，只负责持续写入采样数据。
-- `MainWindow` 只负责把界面事件转成业务调用。
+- 腿长和位姿 CSV 分别由后台顺序写入。队列满或写入失败时，界面显示采集错误。
 
 ## 已知注意点
 
 - 文档反馈帧头写的是 `A5 55`，原 C# demo 检查的是 `AA 55`，当前解析兼容两种。
 - `CMD=0x18` 示例 payload 正确，但示例 CRC 与同文档 CRC16-MODBUS 算法不一致；当前代码统一按 CRC16-MODBUS 生成。
-- `0x12/0x13` 实时控制在文档中存在文字表述不一致，协议层已预留函数，但界面暂未开放，建议实机确认后再放入正式控制页。
+- `0x12/0x13` 实时控制在文档中存在文字表述不一致，界面中的实时指令按协议层定义发送，使用前应与控制器固件核对。

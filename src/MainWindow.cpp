@@ -1,4 +1,6 @@
 ﻿#include "MainWindow.h"
+#include "AppPaths.h"
+#include "data/PoseCsv.h"
 
 #include "chart/ChartPanel.h"
 #include "chart/TimeSeriesChart.h"
@@ -43,7 +45,6 @@ namespace {
 constexpr qint64 kPeriodicUiMinIntervalMs = 50;
 constexpr int kImuUiIntervalMs = 50;
 constexpr int kEncoderZeroWindowMs = 2000;
-constexpr int kEncoderZeroMinSamples = 5;
 constexpr int kAnoDtDefaultBaud = 500000;
 constexpr int kHwt6033DefaultBaud = 2000000;
 
@@ -113,7 +114,7 @@ MainWindow::MainWindow(QWidget* parent)
         imu = std::make_unique<imu::ImuSerialClient>(this);
     }
     setupLegTable();
-    m_lowerFk.setMaxIterations(60);
+    resetPoseSession();
     setupImuUi();
     refreshImuPorts();
     setupCompensationUi();
@@ -134,8 +135,7 @@ MainWindow::~MainWindow()
 
 void MainWindow::setupCompensationUi()
 {
-    const QString defaultModelPath = QDir(QCoreApplication::applicationDirPath())
-                                         .filePath(QStringLiteral("config/fnn/pose_compensation_model.json"));
+    const QString defaultModelPath = AppPaths::models().filePath(QStringLiteral("pose_compensation_model.json"));
     ui->compensationModelPathLineEdit->setText(QDir::toNativeSeparators(defaultModelPath));
     loadCompensationModelList();
     ui->compensationEnableCheckBox->setChecked(false);
@@ -158,7 +158,7 @@ void MainWindow::setupCompensationUi()
 void MainWindow::loadCompensationModelList()
 {
     ui->compensationModelCombo->clear();
-    const QDir configDirectory(QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("config/fnn")));
+    const auto configDirectory = AppPaths::models();
     const QStringList fileNames = configDirectory.entryList(
         QStringList() << QStringLiteral("*compensation*.json"), QDir::Files, QDir::Name);
     for (const QString& fileName : fileNames) {
@@ -181,8 +181,7 @@ void MainWindow::loadCompensationModelList()
         ui->compensationModelCombo->addItem(displayName, filePath);
     }
 
-    const QString defaultPath = QDir(QCoreApplication::applicationDirPath())
-                                    .filePath(QStringLiteral("config/fnn/pose_compensation_model.json"));
+    const QString defaultPath = AppPaths::models().filePath(QStringLiteral("pose_compensation_model.json"));
     const int defaultIndex = ui->compensationModelCombo->findData(defaultPath);
     if (defaultIndex >= 0) {
         ui->compensationModelCombo->setCurrentIndex(defaultIndex);
@@ -404,6 +403,32 @@ void MainWindow::setupConnections()
             this, &MainWindow::invalidateLowerEncoderZero);
     connect(ui->lowerPlatformEnabledCheckBox, &QCheckBox::toggled, this, &MainWindow::invalidateLowerEncoderZero);
 
+    const auto refreshSources = [this]() {
+        m_sources[LowerPlatform] = {QHostAddress(ui->lowerPlatformIpLineEdit->text().trimmed()),
+            quint16(ui->lowerPlatformPortSpinBox->value()), ui->lowerPlatformEnabledCheckBox->isChecked()};
+        m_sources[UpperPlatform] = {QHostAddress(ui->upperPlatformIpLineEdit->text().trimmed()),
+            quint16(ui->upperPlatformPortSpinBox->value()), ui->upperPlatformEnabledCheckBox->isChecked()};
+    };
+    for (auto* edit : {ui->lowerPlatformIpLineEdit, ui->upperPlatformIpLineEdit})
+        connect(edit, &QLineEdit::textChanged, this, refreshSources);
+    for (auto* spin : {ui->lowerPlatformPortSpinBox, ui->upperPlatformPortSpinBox})
+        connect(spin, QOverload<int>::of(&QSpinBox::valueChanged), this, refreshSources);
+    for (auto* box : {ui->lowerPlatformEnabledCheckBox, ui->upperPlatformEnabledCheckBox})
+        connect(box, &QCheckBox::toggled, this, refreshSources);
+    refreshSources();
+    const auto refreshLegParameters = [this] {
+        m_legParameters = currentLegParameters();
+        m_legError.clear();
+        LegLengthCalculator::validate(m_legParameters, &m_legError);
+    };
+    for (auto* spin : {ui->leadSpinBox, ui->reductionSpinBox, ui->pulsesSpinBox,
+                       ui->offsetSpinBox, ui->lowerLegScaleSpinBox})
+        connect(spin, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, refreshLegParameters);
+    connect(ui->lowerLegDirectionCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, refreshLegParameters);
+    refreshLegParameters();
+
+
     connect(&m_udp, &UdpClient::bound, this, [this](quint16 port) {
         ui->statusLabel->setText(QString::fromUtf8("\xE5\xB7\xB2\xE7\xBB\x91\xE5\xAE\x9A 0.0.0.0:%1").arg(port));
         appendLog("SYS", QString::fromUtf8("UDP \xE5\xB7\xB2\xE6\x89\x93\xE5\xBC\x80\xEF\xBC\x8C\xE6\x9C\xAC\xE5\x9C\xB0\xE7\xAB\xAF\xE5\x8F\xA3 %1").arg(port));
@@ -426,7 +451,7 @@ void MainWindow::setupConnections()
         connect(widgets.closeButton, &QPushButton::clicked, this, [this, channel]() { closeImu(channel); });
         connect(widgets.configButton, &QPushButton::clicked, this, [this, channel]() { configureImu(channel); });
         connect(widgets.protocolCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this, channel](int) {
-            if (m_scriptRunning && channel == m_scriptImuChannel) stopMotionScript(QString::fromUtf8("IMU 协议已更改，脚本已停止"));
+            if (m_scriptSequence.running() && channel == m_scriptImuChannel) stopMotionScript(QString::fromUtf8("IMU 协议已更改，脚本已停止"));
             const imu::ImuProtocol protocol = currentImuProtocol(channel);
             m_imus[channel]->setProtocol(protocol);
             m_imuWidgets[channel].configButton->setEnabled(protocol != imu::ImuProtocol::AnoDt);
@@ -438,7 +463,7 @@ void MainWindow::setupConnections()
                       QString::fromUtf8("串口已打开: %1 @ %2").arg(portName).arg(baudRate));
         });
         connect(client, &imu::ImuSerialClient::closed, this, [this, channel]() {
-            if (m_scriptRunning && channel == m_scriptImuChannel) stopMotionScript(QString::fromUtf8("IMU 已断开，脚本已停止"));
+            if (m_scriptSequence.running() && channel == m_scriptImuChannel) stopMotionScript(QString::fromUtf8("IMU 已断开，脚本已停止"));
             m_imuWidgets[channel].statusLabel->setText(QString::fromUtf8("未连接"));
             appendLog(QString::fromUtf8("IMU%1").arg(channel + 1), QString::fromUtf8("串口已关闭"));
         });
@@ -766,7 +791,7 @@ bool MainWindow::targetEndpoint(QHostAddress* host, quint16* port)
     return true;
 }
 
-bool MainWindow::sendPacket(const QByteArray& packet, const QString& label)
+bool MainWindow::sendPacket(const QByteArray& packet, const QString& label, bool tracksTrajectory)
 {
     if (!ensureUdpBound()) {
         return false;
@@ -784,6 +809,13 @@ bool MainWindow::sendPacket(const QByteArray& packet, const QString& label)
         return false;
     }
 
+    if (tracksTrajectory) {
+        m_commandHost = host;
+        m_commandPort = port;
+    } else if (host == m_commandHost && port == m_commandPort
+               && packet != rwcontrol::buildGetInfo()) {
+        m_commandHost.clear();
+    }
     appendLog("TX", QString("%1 -> %2:%3  %4").arg(label, host.toString()).arg(port).arg(rwcontrol::toHex(packet)));
     return true;
 }
@@ -807,229 +839,10 @@ void MainWindow::sendFollow3()
     const float v3 = static_cast<float>(ui->f3Value3SpinBox->value());
     const quint8 speed = static_cast<quint8>(ui->f3SpeedSpinBox->value());
     const QByteArray packet = rwcontrol::buildFollow3(cmd, v1, v2, v3, speed);
-    if (sendPacket(packet, rwcontrol::commandName(cmd))) {
+    if (sendPacket(packet, rwcontrol::commandName(cmd), true)) {
         m_targetState.captureFollow3(cmd, v1, v2, v3, speed);
     }
     insertCollectionSeparator(QString("FOLLOW3 %1 v1=%2 v2=%3 v3=%4").arg(rwcontrol::commandName(cmd)).arg(v1).arg(v2).arg(v3));
-}
-
-void MainWindow::loadMotionScript()
-{
-    if (m_scriptRunning) return;
-    const QString directory = QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("config/motion"));
-    const QString path = QFileDialog::getOpenFileName(this, QString::fromUtf8("选择运动脚本"), directory, QString::fromUtf8("JSON 文件 (*.json)"));
-    if (path.isEmpty()) return;
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly)) {
-        QMessageBox::warning(this, QString::fromUtf8("脚本加载失败"), file.errorString());
-        return;
-    }
-    const QByteArray raw = file.readAll();
-    QJsonParseError error;
-    const QJsonDocument doc = QJsonDocument::fromJson(raw, &error);
-    QVector<ScriptPoint> points;
-    const QJsonValue list = doc.object().value(QStringLiteral("points"));
-    if (error.error != QJsonParseError::NoError || !doc.isObject() || !list.isArray() || list.toArray().isEmpty()) {
-        QMessageBox::warning(this, QString::fromUtf8("脚本格式错误"), QString::fromUtf8("需要包含非空 points 数组的 JSON 对象。"));
-        return;
-    }
-    const QStringList names = {QStringLiteral("z"), QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("c"), QStringLiteral("x"), QStringLiteral("y")};
-    int line = 0;
-    for (const QJsonValue& item : list.toArray()) {
-        ++line;
-        const QJsonObject obj = item.toObject();
-        ScriptPoint point;
-        bool valid = item.isObject();
-        for (const QString& name : names) {
-            const QJsonValue v = obj.value(name);
-            const double d = v.toDouble();
-            valid = valid && v.isDouble() && std::isfinite(d) && std::abs(d) <= 100000.0;
-            point.values.append(static_cast<float>(d));
-        }
-        const QJsonValue speed = obj.value(QStringLiteral("speed"));
-        const double s = speed.toDouble();
-        valid = valid && speed.isDouble() && s >= 1 && s <= 255 && std::floor(s) == s;
-        if (!valid) {
-            QMessageBox::warning(this, QString::fromUtf8("脚本格式错误"), QString::fromUtf8("第 %1 点需要数值 z/a/b/c/x/y（绝对值不大于 100000）及整数速度 speed（1～255）。").arg(line));
-            return;
-        }
-        point.speed = static_cast<quint8>(s);
-        points.append(point);
-    }
-    m_scriptPoints = points;
-    ui->scriptPathEdit->setText(path);
-    ui->scriptPreview->setPlainText(QString::fromUtf8(raw));
-    ui->scriptStatusLabel->setText(QString::fromUtf8("已加载 %1 个点").arg(points.size()));
-}
-
-void MainWindow::startMotionScript()
-{
-    if (m_scriptRunning) return;
-    if (m_scriptPoints.isEmpty()) {
-        QMessageBox::warning(this, QString::fromUtf8("脚本为空"), QString::fromUtf8("请先加载脚本。"));
-        return;
-    }
-    if (!ui->scriptSaveCheck->isChecked() && ui->scriptImuCombo->currentIndex() != 0) {
-        QMessageBox::warning(this, QString::fromUtf8("未启用保存"), QString::fromUtf8("保存 IMU 姿态前请勾选保存下平台静态点。"));
-        return;
-    }
-    if (!ensureUdpBound() || !targetEndpoint(&m_scriptHost, &m_scriptPort)) return;
-    if (ui->scriptSaveCheck->isChecked()) {
-        QString error;
-        m_scriptImuChannel = ui->scriptImuCombo->currentIndex() - 1;
-        if (m_scriptImuChannel >= 0 && !m_imus[m_scriptImuChannel]->isOpen()) {
-            QMessageBox::warning(this, QString::fromUtf8("IMU 未连接"), QString::fromUtf8("请先打开所选 IMU 通道。"));
-            return;
-        }
-        if (m_scriptHost != QHostAddress(QStringLiteral("192.168.31.88")) || m_scriptPort != 8080
-            || platformForSender(QHostAddress(QStringLiteral("192.168.31.88")), 8080) != LowerPlatform
-            || m_lowerEncoderHomeCounts.size() != 6 || m_lowerEncoderZeroTimer.isActive()
-            || !LegLengthCalculator::validate(currentLegParameters(), &error)) {
-            QMessageBox::warning(this, QString::fromUtf8("无法开始静态采样"), QString::fromUtf8("目标和下平台反馈须为 192.168.31.88:8080，且须先完成编码器归零并配置有效腿长参数。%1").arg(error));
-            return;
-        }
-        if (ui->scriptWindowSpin->value() > ui->scriptIntervalSpin->value()) {
-            QMessageBox::warning(this, QString::fromUtf8("窗口错误"), QString::fromUtf8("均值窗口不能大于目标等待时间。"));
-            return;
-        }
-        const QString path = QFileDialog::getSaveFileName(this, QString::fromUtf8("保存脚本静态点"), QStringLiteral("script_static.csv"), QStringLiteral("CSV (*.csv)"));
-        if (path.isEmpty()) return;
-        m_scriptCsv.setFileName(path);
-        if (!m_scriptCsv.open(QIODevice::WriteOnly | QIODevice::NewOnly)) {
-            QMessageBox::warning(this, QString::fromUtf8("无法创建文件"), m_scriptCsv.errorString());
-            return;
-        }
-        const QByteArray header("index,z_cmd_mm,a_cmd_deg,b_cmd_deg,c_cmd_deg,x_cmd_mm,y_cmd_mm,speed,L1_mm,L2_mm,L3_mm,L4_mm,L5_mm,L6_mm,x_mm,y_mm,z_mm,roll_deg,pitch_deg,yaw_deg,imu_roll_deg,imu_pitch_deg,imu_yaw_deg,samples\n");
-        if (m_scriptCsv.write(header) != header.size() || !m_scriptCsv.flush()) {
-            const QString errorText = m_scriptCsv.errorString(); m_scriptCsv.close();
-            QMessageBox::warning(this, QString::fromUtf8("写入失败"), errorText); return;
-        }
-        m_scriptHomeCounts = m_lowerEncoderHomeCounts;
-        m_scriptLegParameters = currentLegParameters();
-        m_scriptFk.reset(new stewart::ForwardKinematics(m_lowerFk.geometry()));
-        m_scriptFk->setMaxIterations(60);
-        m_scriptWindowMs = qRound(ui->scriptWindowSpin->value() * 1000.0);
-        m_scriptImuProtocol = imu::ImuProtocol::Auto;
-    } else {
-        m_scriptImuChannel = -1;
-    }
-    m_scriptIndex = 0;
-    m_scriptIntervalMs = qRound(ui->scriptIntervalSpin->value() * 1000.0);
-    m_scriptReturnHome = ui->scriptHomeCheck->isChecked();
-    m_scriptHomePhase = false;
-    m_scriptRunning = true;
-    ui->scriptLoadButton->setEnabled(false);
-    ui->scriptStartButton->setEnabled(false);
-    ui->scriptIntervalSpin->setEnabled(false);
-    ui->scriptHomeCheck->setEnabled(false);
-    ui->scriptSaveCheck->setEnabled(false);
-    ui->scriptWindowSpin->setEnabled(false);
-    ui->scriptImuCombo->setEnabled(false);
-    advanceMotionScript();
-}
-
-void MainWindow::stopMotionScript(const QString& reason)
-{
-    if (!m_scriptRunning) return;
-    m_scriptTimer.stop();
-    m_scriptRunning = false;
-    m_scriptSampling = false;
-    if (m_scriptCsv.isOpen()) m_scriptCsv.close();
-    m_scriptFk.reset();
-    ui->scriptLoadButton->setEnabled(true);
-    ui->scriptStartButton->setEnabled(true);
-    ui->scriptIntervalSpin->setEnabled(true);
-    ui->scriptHomeCheck->setEnabled(true);
-    ui->scriptSaveCheck->setEnabled(true);
-    ui->scriptWindowSpin->setEnabled(true);
-    ui->scriptImuCombo->setEnabled(true);
-    ui->scriptStatusLabel->setText(reason);
-    appendLog("SYS", reason);
-}
-
-void MainWindow::advanceMotionScript()
-{
-    if (!m_scriptRunning) return;
-    if (!m_udp.isBound()) { stopMotionScript(QString::fromUtf8("UDP 未绑定，脚本已停止")); return; }
-    if (m_scriptSampling && !saveScriptPoint()) return;
-    if (!m_scriptHomePhase && m_scriptIndex >= m_scriptPoints.size()) {
-        stopMotionScript(QString::fromUtf8("脚本执行完成"));
-        return;
-    }
-    const bool home = m_scriptHomePhase;
-    const ScriptPoint point = m_scriptPoints[qMin(m_scriptIndex, m_scriptPoints.size() - 1)];
-    const QByteArray packet = home ? rwcontrol::buildPlatformToMiddle() : rwcontrol::buildFollow6(0x20, point.values, point.speed);
-    QString error;
-    if (!m_udp.send(packet, m_scriptHost, m_scriptPort, &error)) {
-        stopMotionScript(QString::fromUtf8("发送失败，脚本已停止：%1").arg(error));
-        return;
-    }
-    const QString label = home ? QString::fromUtf8("脚本到中位 0x78") : QString::fromUtf8("脚本目标 %1/%2 0x20").arg(m_scriptIndex + 1).arg(m_scriptPoints.size());
-    appendLog("TX", QString("%1 -> %2:%3  %4").arg(label, m_scriptHost.toString()).arg(m_scriptPort).arg(rwcontrol::toHex(packet)));
-    insertCollectionSeparator(label);
-    if (!home) {
-        m_targetState.captureFollow6(0x20, point.values, point.speed);
-        ++m_scriptIndex;
-        m_scriptHomePhase = m_scriptReturnHome;
-        if (m_scriptCsv.isOpen()) {
-            m_scriptLengthSums.fill(0.0);
-            m_scriptSampleCount = 0;
-            m_scriptLastSampleMs = -1;
-            m_scriptImuSamples = 0;
-            m_scriptImuLastMs = -1;
-            m_scriptImuSin.fill(0.0);
-            m_scriptImuCos.fill(0.0);
-            if (m_scriptImuChannel >= 0) m_scriptImuLastFrameCount = m_imus[m_scriptImuChannel]->latest().angleFrameCount;
-            m_scriptSampling = true;
-            m_scriptPointClock.restart();
-        }
-    } else {
-        m_scriptHomePhase = false;
-    }
-    ui->scriptStatusLabel->setText(label + QString::fromUtf8("；等待计时中"));
-    m_scriptTimer.start(m_scriptIntervalMs);
-}
-
-bool MainWindow::saveScriptPoint()
-{
-    m_scriptSampling = false;
-    if (m_scriptSampleCount < 5 || m_scriptLastSampleMs < 0 || m_scriptPointClock.elapsed() - m_scriptLastSampleMs > 1000) {
-        stopMotionScript(QString::fromUtf8("静态采样失败：样本不足或反馈中断，未写入当前点"));
-        return false;
-    }
-    if (m_scriptImuChannel >= 0 && (!m_imus[m_scriptImuChannel]->isOpen() || m_scriptImuSamples < 5 || m_scriptImuLastMs < 0 || m_scriptPointClock.elapsed() - m_scriptImuLastMs > 1000)) {
-        stopMotionScript(QString::fromUtf8("IMU 姿态采样不足或反馈中断，未写入当前点"));
-        return false;
-    }
-    QVector<double> lengths;
-    for (double sum : m_scriptLengthSums) lengths.append(sum / m_scriptSampleCount);
-    const auto pose = m_scriptFk->solve(lengths);
-    if (!pose.converged) {
-        stopMotionScript(QString::fromUtf8("静态采样失败：正解未收敛，未写入当前点"));
-        return false;
-    }
-    const ScriptPoint& point = m_scriptPoints[m_scriptIndex - 1];
-    QStringList fields{QString::number(m_scriptIndex)};
-    for (float value : point.values) fields << QString::number(value, 'g', 9);
-    fields << QString::number(point.speed);
-    for (double value : lengths) fields << QString::number(value, 'f', 6);
-    for (double value : {pose.x, pose.y, pose.z, qRadiansToDegrees(pose.roll), qRadiansToDegrees(pose.pitch), qRadiansToDegrees(pose.yaw)}) fields << QString::number(value, 'f', 6);
-    for (int axis = 0; axis < 3; ++axis) {
-        if (m_scriptImuChannel < 0) { fields << QString(); continue; }
-        if (std::hypot(m_scriptImuSin[axis], m_scriptImuCos[axis]) < 1e-6 * m_scriptImuSamples) {
-            stopMotionScript(QString::fromUtf8("IMU 角度均值不确定，未写入当前点"));
-            return false;
-        }
-        fields << QString::number(qRadiansToDegrees(std::atan2(m_scriptImuSin[axis], m_scriptImuCos[axis])), 'f', 6);
-    }
-    fields << QString::number(m_scriptSampleCount);
-    const QByteArray row = (fields.join(QLatin1Char(',')) + QLatin1Char('\n')).toUtf8();
-    if (m_scriptCsv.write(row) != row.size() || !m_scriptCsv.flush()) {
-        stopMotionScript(QString::fromUtf8("静态采样文件写入失败：%1").arg(m_scriptCsv.errorString()));
-        return false;
-    }
-    appendLog("SYS", QString::fromUtf8("已保存脚本点 %1，样本 %2 帧").arg(m_scriptIndex).arg(m_scriptSampleCount));
-    return true;
 }
 
 void MainWindow::sendFollow6()
@@ -1044,7 +857,7 @@ void MainWindow::sendFollow6()
         static_cast<float>(ui->f6Value6SpinBox->value()),
     };
     const quint8 speed = static_cast<quint8>(ui->f6SpeedSpinBox->value());
-    if (sendPacket(rwcontrol::buildFollow6(cmd, values, speed), rwcontrol::commandName(cmd))) {
+    if (sendPacket(rwcontrol::buildFollow6(cmd, values, speed), rwcontrol::commandName(cmd), true)) {
         m_targetState.captureFollow6(cmd, values, speed);
     }
     insertCollectionSeparator(QString("FOLLOW6 %1 v1=%2 v2=%3 v3=%4 v4=%5 v5=%6 v6=%7")
@@ -1189,7 +1002,7 @@ void MainWindow::sendCompensatedPose()
     if (sendPacket(rwcontrol::buildFollow6(0x20, protocolValues, speed),
                ui->compensationEnableCheckBox->isChecked()
                    ? QString::fromUtf8("六轴位姿补偿随动")
-                   : QString::fromUtf8("六轴位姿随动（未补偿）"))) {
+                   : QString::fromUtf8("六轴位姿随动（未补偿）"), true)) {
         m_targetState.captureFollow6(0x20, protocolValues, speed);
     }
     insertCollectionSeparator(
@@ -1227,7 +1040,7 @@ void MainWindow::sendSineMotion()
                    << static_cast<float>(offset[axis]->value());
     }
     parameters << static_cast<float>(ui->sineTimeSpinBox->value());
-    if (sendPacket(rwcontrol::buildSineMotion(parameters), QStringLiteral("SINE_MOTION CMD=0x16"))) {
+    if (sendPacket(rwcontrol::buildSineMotion(parameters), QStringLiteral("SINE_MOTION CMD=0x16"), true)) {
         ui->realtimePanel->setSineCommand(parameters);
     }
     insertCollectionSeparator(QStringLiteral("SINE_MOTION CMD=0x16"));
@@ -1267,18 +1080,8 @@ QString MainWindow::platformName(int platform) const
 int MainWindow::platformForSender(const QHostAddress& sender, quint16 senderPort) const
 {
     for (int platform = 0; platform < kPlatformCount; ++platform) {
-        const bool enabled = platform == LowerPlatform
-                                 ? ui->lowerPlatformEnabledCheckBox->isChecked()
-                                 : ui->upperPlatformEnabledCheckBox->isChecked();
-        const QString ipText = platform == LowerPlatform
-                                   ? ui->lowerPlatformIpLineEdit->text().trimmed()
-                                   : ui->upperPlatformIpLineEdit->text().trimmed();
-        const quint16 port = static_cast<quint16>(platform == LowerPlatform
-                                                      ? ui->lowerPlatformPortSpinBox->value()
-                                                      : ui->upperPlatformPortSpinBox->value());
-        if (enabled && sender == QHostAddress(ipText) && senderPort == port) {
-            return platform;
-        }
+        const auto& endpoint = m_sources[platform];
+        if (endpoint.enabled && endpoint.host == sender && endpoint.port == senderPort) return platform;
     }
     return -1;
 }
@@ -1344,13 +1147,13 @@ void MainWindow::startCollect()
 
     const QString lowerPath = ui->lowerCsvPathLineEdit->text().trimmed();
     const QString upperPath = ui->upperCsvPathLineEdit->text().trimmed();
-    if (m_lowerFkCsv.isOpen()
+    if (m_lowerFkCsv.active()
         && ((enabled[LowerPlatform] && sameCsvPath(lowerPath, m_lowerFkCsv.fileName()))
             || (enabled[UpperPlatform] && sameCsvPath(upperPath, m_lowerFkCsv.fileName())))) {
         QMessageBox::warning(this, "CSV 路径重复", "腿长 CSV 不能使用正在写入的正解 CSV 路径。");
         return;
     }
-    if (enabled[LowerPlatform] && enabled[UpperPlatform] && !lowerPath.isEmpty() && lowerPath == upperPath) {
+    if (enabled[LowerPlatform] && enabled[UpperPlatform] && sameCsvPath(lowerPath, upperPath)) {
         QMessageBox::warning(this, "CSV 路径重复", "上下平台必须使用不同的 CSV 文件。");
         return;
     }
@@ -1393,6 +1196,12 @@ void MainWindow::stopCollect()
         }
         const int count = m_recorders[platform].sampleCount();
         m_recorders[platform].stop();
+        const auto error = m_recorders[platform].takeError();
+        if (!error.isEmpty()) {
+            updateCollectStatus(platform, error);
+            appendLog("ERR", error);
+            continue;
+        }
         updateCollectStatus(platform, QString("已停止，累计 %1 条").arg(count));
         appendLog("SYS", QString("停止采集%1，累计 %2 条").arg(platformName(platform)).arg(count));
     }
@@ -1420,35 +1229,11 @@ void MainWindow::onDatagramReceived(const QByteArray& packet, const QHostAddress
     }
 
     if (feedback->kind == rwcontrol::FeedbackKind::Periodic) {
-        if (m_scriptSampling && sender == QHostAddress(QStringLiteral("192.168.31.88")) && senderPort == 8080) {
-            if (feedback->errorCode != 0) {
-                stopMotionScript(QString::fromUtf8("下平台反馈故障，脚本静态采样已停止"));
-            } else if (m_scriptPointClock.elapsed() >= m_scriptIntervalMs - m_scriptWindowMs
-                       && m_scriptPointClock.elapsed() <= m_scriptIntervalMs) {
-                const auto increments = LegLengthCalculator::calculateLowerIncrements(feedback->motorPositions, m_scriptHomeCounts, m_scriptLegParameters);
-                const auto homeLengths = m_scriptFk->geometry().homeLegLengths();
-                if (increments.size() == 6 && homeLengths.size() == 6) {
-                    bool valid = true;
-                    std::array<double, 6> lengths{};
-                    for (int i = 0; i < 6; ++i) {
-                        lengths[i] = increments[i] + homeLengths[i];
-                        valid = valid && std::isfinite(lengths[i]) && lengths[i] > 0;
-                    }
-                    if (valid) {
-                        for (int i = 0; i < 6; ++i) m_scriptLengthSums[i] += lengths[i];
-                        ++m_scriptSampleCount;
-                        m_scriptLastSampleMs = m_scriptPointClock.elapsed();
-                    }
-                }
-            }
-        }
+        if (platform == LowerPlatform && m_scriptSampling && sender == m_scriptHost && senderPort == m_scriptPort)
+            sampleScriptFeedback(*feedback);
         if (platform == LowerPlatform && m_lowerEncoderZeroTimer.isActive()
-            && feedback->errorCode == 0
-            && feedback->motorPositions.size() == static_cast<int>(m_lowerEncoderSums.size())) {
-            for (int motor = 0; motor < feedback->motorPositions.size(); ++motor) {
-                m_lowerEncoderSums[motor] += feedback->motorPositions[motor];
-            }
-            ++m_lowerEncoderSamples;
+            && feedback->errorCode == 0) {
+            m_encoderZero.add(feedback->motorPositions);
         }
         const bool updateUi = shouldUpdatePeriodicUi(platform);
         if (platform == LowerPlatform || updateUi || m_recorders[platform].isRecording()) {
@@ -1468,29 +1253,8 @@ void MainWindow::onImuSampleUpdated(int channel, const imu::ImuSample& sample)
         return;
     }
 
-    if (m_scriptSampling && channel == m_scriptImuChannel && sample.hasAngle
-        && sample.angleFrameCount != m_scriptImuLastFrameCount) {
-        m_scriptImuLastFrameCount = sample.angleFrameCount;
-        if (sample.protocol == imu::ImuProtocol::Hwt6033 || sample.protocol == imu::ImuProtocol::AnoDt) {
-            if (m_scriptImuProtocol != imu::ImuProtocol::Auto && m_scriptImuProtocol != sample.protocol) {
-                stopMotionScript(QString::fromUtf8("IMU 数据协议发生变化，脚本已停止"));
-            } else {
-                m_scriptImuProtocol = sample.protocol;
-                const qint64 elapsed = m_scriptPointClock.elapsed();
-                bool valid = elapsed >= m_scriptIntervalMs - m_scriptWindowMs && elapsed <= m_scriptIntervalMs;
-                for (double angle : sample.angleDeg) valid = valid && std::isfinite(angle);
-                if (valid) {
-                    for (int axis = 0; axis < 3; ++axis) {
-                        const double radians = qDegreesToRadians(sample.angleDeg[axis]);
-                        m_scriptImuSin[axis] += std::sin(radians);
-                        m_scriptImuCos[axis] += std::cos(radians);
-                    }
-                    ++m_scriptImuSamples;
-                    m_scriptImuLastMs = elapsed;
-                }
-            }
-        }
-    }
+    if (m_scriptSampling && channel == m_scriptImuChannel)
+        sampleScriptImu(sample);
 
     auto& state = m_imuStates[channel];
     state.latestSample = sample;
@@ -1500,6 +1264,22 @@ void MainWindow::onImuSampleUpdated(int channel, const imu::ImuSample& sample)
 
 void MainWindow::updateImuUi()
 {
+    for (int i = 0; i < kPlatformCount; ++i) {
+        const auto error = m_recorders[i].takeError();
+        if (!error.isEmpty()) {
+            m_recorders[i].stop();
+            const auto status = QString::fromUtf8("%1，已刷盘 %2 行").arg(error).arg(m_recorders[i].writtenRows());
+            updateCollectStatus(i, status);
+            appendLog("ERR", status);
+        }
+    }
+    if (ui->lowerFkEnabledCheckBox->isChecked() && !m_lowerFkCsv.active()) {
+        const auto error = m_lowerFkCsv.takeError();
+        ui->lowerFkEnabledCheckBox->setChecked(false);
+        showLowerFkStatus(error);
+        appendLog("ERR", error);
+    }
+
     bool hasDirty = false;
     for (const auto& state : m_imuStates) {
         hasDirty = hasDirty || state.uiDirty;
@@ -1623,8 +1403,7 @@ void MainWindow::startLowerEncoderZero()
     if (!ensureUdpBound()) {
         return;
     }
-    m_lowerEncoderSums.fill(0);
-    m_lowerEncoderSamples = 0;
+    m_encoderZero.begin();
     ui->lowerEncoderZeroButton->setEnabled(false);
     ui->lowerEncoderZeroStatusLabel->setText(QString::fromUtf8("正在采样，请保持平台停在零位"));
     appendLog("SYS", QString::fromUtf8("开始采集下平台归位计数，采样时长 %1 s").arg(kEncoderZeroWindowMs / 1000.0));
@@ -1634,41 +1413,42 @@ void MainWindow::startLowerEncoderZero()
 void MainWindow::finishLowerEncoderZero()
 {
     ui->lowerEncoderZeroButton->setEnabled(true);
-    if (m_lowerEncoderSamples < kEncoderZeroMinSamples) {
-        const QString result = m_lowerEncoderHomeCounts.isEmpty()
+    if (!m_encoderZero.finish()) {
+        const QString result = m_encoderZero.home().isEmpty()
             ? QString::fromUtf8("尚未归零") : QString::fromUtf8("继续使用上次零位");
         const QString message = QString::fromUtf8("下平台归零失败，有效样本 %1 帧（至少 %2 帧），%3")
-            .arg(m_lowerEncoderSamples).arg(kEncoderZeroMinSamples).arg(result);
+            .arg(m_encoderZero.sampleCount()).arg(EncoderZero::minSamples).arg(result);
         ui->lowerEncoderZeroStatusLabel->setText(message);
         appendLog("ERR", message);
         return;
     }
-    m_lowerEncoderHomeCounts.clear();
     QStringList counts;
-    for (int motor = 0; motor < static_cast<int>(m_lowerEncoderSums.size()); ++motor) {
-        const double mean = static_cast<double>(m_lowerEncoderSums[motor]) / m_lowerEncoderSamples;
-        m_lowerEncoderHomeCounts.append(mean);
+    for (int motor = 0; motor < 6; ++motor) {
+        const double mean = m_encoderZero.home()[motor];
         counts << QStringLiteral("P%1=%2").arg(motor + 1).arg(mean, 0, 'f', 6);
     }
-    m_lowerFk.resetSeed();
+    resetPoseSession();
     ui->realtimePanel->clearSample();
-    if (m_lowerFkCsv.isOpen()) showLowerFkStatus(QString::fromUtf8("已归零，等待下平台反馈"));
+    if (m_lowerFkCsv.active()) showLowerFkStatus(QString::fromUtf8("已归零，等待下平台反馈"));
     ui->lowerEncoderZeroStatusLabel->setText(
-        QString::fromUtf8("归零完成（%1 帧均值）").arg(m_lowerEncoderSamples));
+        QString::fromUtf8("归零完成（%1 帧均值）").arg(m_encoderZero.sampleCount()));
     appendLog("SYS", QString::fromUtf8("下平台归位计数（%1 帧均值，count） %2")
-                         .arg(m_lowerEncoderSamples).arg(counts.join(QStringLiteral("  "))));
+                         .arg(m_encoderZero.sampleCount()).arg(counts.join(QStringLiteral("  "))));
 }
 
 void MainWindow::invalidateLowerEncoderZero()
 {
+    m_commandHost.clear();
+    ui->chartPanel->clearAll();
+    if (m_scriptSequence.running() && m_scriptCsv.isOpen()) stopMotionScript(QString::fromUtf8("下平台来源或连接已变化，静态采样停止"));
     ui->realtimePanel->clearSample();
-    m_lowerFk.resetSeed();
-    if (m_lowerFkCsv.isOpen()) showLowerFkStatus(QString::fromUtf8("等待下平台编码器归零"));
-    if (m_lowerEncoderZeroTimer.isActive() || !m_lowerEncoderHomeCounts.isEmpty()) {
+    resetPoseSession();
+    if (m_lowerFkCsv.active()) showLowerFkStatus(QString::fromUtf8("等待下平台编码器归零"));
+    if (m_lowerEncoderZeroTimer.isActive() || !m_encoderZero.home().isEmpty()) {
         appendLog("SYS", QString::fromUtf8("下平台反馈来源或连接已变化，归位计数已清除"));
     }
     m_lowerEncoderZeroTimer.stop();
-    m_lowerEncoderHomeCounts.clear();
+    m_encoderZero.invalidate();
     ui->lowerEncoderZeroButton->setEnabled(true);
     ui->lowerEncoderZeroStatusLabel->setText(QString::fromUtf8("尚未归零"));
     for (int leg = 0; leg < ui->lowerLegTable->rowCount(); ++leg) {
@@ -1687,11 +1467,10 @@ void MainWindow::showLowerFkStatus(const QString& status)
 void MainWindow::setLowerFkEnabled(bool enabled)
 {
     if (!enabled) {
-        if (m_lowerFkCsv.isOpen()) {
-            if (!m_lowerFkCsv.flush()) appendLog("ERR", m_lowerFkCsv.errorString());
-            m_lowerFkCsv.close();
-            appendLog("SYS", QString::fromUtf8("已停止下平台正解采集"));
-        }
+        ++m_poseGeneration;
+        m_lowerFkCsv.stop();
+        const QString error = m_lowerFkCsv.takeError();
+        if (!error.isEmpty()) appendLog("ERR", error);
         ui->realtimePanel->setSampleEnabled(false);
         ui->lowerFkGeometryButton->setEnabled(true);
         ui->lowerFkCsvPathLineEdit->setEnabled(true);
@@ -1702,7 +1481,7 @@ void MainWindow::setLowerFkEnabled(bool enabled)
 
     QString path = ui->lowerFkCsvPathLineEdit->text().trimmed();
     if (path.isEmpty()) {
-        path = QDir(QCoreApplication::applicationDirPath()).filePath(
+        path = AppPaths::recording(
             QStringLiteral("pose_lower_%1.csv").arg(QDateTime::currentDateTime().toString("yyyyMMdd_HHmmss_zzz")));
     }
     const auto reject = [this](const QString& reason) {
@@ -1716,26 +1495,20 @@ void MainWindow::setLowerFkEnabled(bool enabled)
         return;
     }
 
-    m_lowerFkCsv.setFileName(QFileInfo(path).absoluteFilePath());
-    if (!m_lowerFkCsv.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::NewOnly)) {
-        reject(QString::fromUtf8("无法创建正解 CSV（请选择新文件） %1").arg(m_lowerFkCsv.errorString()));
-        return;
-    }
     const QByteArray header("timestamp,x_mm,y_mm,z_mm,z_relative_mm,roll_deg,pitch_deg,yaw_deg,"
                             "converged,iterations,residual_norm_mm\n");
-    if (m_lowerFkCsv.write(header) != header.size() || !m_lowerFkCsv.flush()) {
-        reject(QString::fromUtf8("正解 CSV 表头写入失败 %1").arg(m_lowerFkCsv.errorString()));
+    QString error;
+    if (!m_lowerFkCsv.start(QFileInfo(path).absoluteFilePath(), QIODevice::WriteOnly | QIODevice::Text | QIODevice::NewOnly, header, &error)) {
+        reject(QString::fromUtf8("无法创建正解 CSV（请选择新文件） %1").arg(error));
         return;
     }
-
-    m_lowerFk.resetSeed();
-    m_lowerFkFlushClock.start();
+    resetPoseSession();
     ui->lowerFkGeometryButton->setEnabled(false);
     ui->lowerFkCsvPathLineEdit->setEnabled(false);
     ui->lowerFkBrowseButton->setEnabled(false);
     ui->lowerFkStatusLabel->setToolTip(m_lowerFkCsv.fileName());
     ui->realtimePanel->setSampleEnabled(true);
-    showLowerFkStatus(m_lowerEncoderHomeCounts.isEmpty()
+    showLowerFkStatus(m_encoderZero.home().isEmpty()
         ? QString::fromUtf8("等待下平台编码器归零") : QString::fromUtf8("等待下平台反馈"));
     appendLog("SYS", QString::fromUtf8("开始下平台正解采集 %1").arg(m_lowerFkCsv.fileName()));
 }
@@ -1771,7 +1544,7 @@ void MainWindow::editLowerFkGeometry()
             }
         }
     };
-    fill(m_lowerFk.geometry());
+    fill(m_fkGeometry);
     layout->addWidget(table);
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
     auto* restore = buttons->addButton(QString::fromUtf8("恢复标称坐标"), QDialogButtonBox::ResetRole);
@@ -1794,7 +1567,8 @@ void MainWindow::editLowerFkGeometry()
         QMessageBox::warning(this, QString::fromUtf8("铰点坐标无效"), error);
         return;
     }
-    m_lowerFk.setGeometry(edited);
+    m_fkGeometry = edited;
+    resetPoseSession();
     appendLog("SYS", QString::fromUtf8("已更新下平台正解铰点坐标"));
 }
 
@@ -1809,32 +1583,34 @@ void MainWindow::processLowerFk(const QVector<double>& absoluteLengths, bool upd
     }
 
     const auto timestamp = QDateTime::currentDateTime();
-    const auto pose = m_lowerFk.solve(absoluteLengths);
-    ui->realtimePanel->setSample(absoluteLengths, pose);
-    const auto number = [](double value) { return QString::number(value, 'f', 6); };
-    QStringList cells{timestamp.toString(Qt::ISODateWithMs)};
-    if (pose.converged) {
-        cells << number(pose.x) << number(pose.y) << number(pose.z)
-              << number(pose.z - stewart::StewartGeometry::homeHeightMm)
-              << number(qRadiansToDegrees(pose.roll)) << number(qRadiansToDegrees(pose.pitch))
-              << number(qRadiansToDegrees(pose.yaw));
-    } else {
-        for (int i = 0; i < 7; ++i) cells.append(QString());
-    }
-    cells << (pose.converged ? "1" : "0") << QString::number(pose.iterations) << number(pose.residualMm);
-    const QByteArray row = (cells.join(QLatin1Char(',')) + QLatin1Char('\n')).toUtf8();
-    const bool flush = m_lowerFkFlushClock.elapsed() >= 1000;
-    if (m_lowerFkCsv.write(row) != row.size() || (flush && !m_lowerFkCsv.flush())) {
-        const auto error = m_lowerFkCsv.errorString();
-        ui->lowerFkEnabledCheckBox->setChecked(false);
-        const auto message = QString::fromUtf8("正解 CSV 写入失败，已停止采集 %1").arg(error);
-        showLowerFkStatus(message);
-        appendLog("ERR", message);
-        return;
-    }
-    if (flush) m_lowerFkFlushClock.restart();
+    const auto solver = m_poseSolver;
+    const auto generation = m_poseGeneration;
+    const auto received = m_periodicUiClock.elapsed();
+    m_lowerFkCsv.append([this, solver, generation, received, timestamp, absoluteLengths, updateUi] {
+        const auto pose = solver->solve(absoluteLengths);
+        if (updateUi) {
+            QMetaObject::invokeMethod(this, [this, generation, received, absoluteLengths, timestamp, pose] {
+                if (generation != m_poseGeneration || !m_lowerFkCsv.active()
+                    || m_periodicUiClock.elapsed() - received > 1000) return;
+                ui->realtimePanel->setSample(absoluteLengths, pose);
+                if (pose.converged && ui->chartPanel->isVisible())
+                    ui->chartPanel->appendPose(received, pose);
+                displayPose(timestamp, pose);
+            }, Qt::QueuedConnection);
+        }
+        return poseCsvRow(timestamp, pose);
+    });
+}
 
-    if (!updateUi) return;
+void MainWindow::resetPoseSession()
+{
+    ++m_poseGeneration;
+    m_poseSolver = std::make_shared<stewart::ForwardKinematics>(m_fkGeometry);
+    m_poseSolver->setMaxIterations(60);
+}
+
+void MainWindow::displayPose(const QDateTime& timestamp, const stewart::Pose6& pose)
+{
     const auto details = QString::fromUtf8("%1  ·  残差范数 %2 mm  ·  %3 次迭代")
         .arg(timestamp.time().toString("HH:mm:ss.zzz")).arg(pose.residualMm, 0, 'f', 4).arg(pose.iterations);
     if (!pose.converged) {
@@ -1853,14 +1629,14 @@ void MainWindow::processLowerFk(const QVector<double>& absoluteLengths, bool upd
 void MainWindow::handlePeriodicFeedback(const rwcontrol::Feedback& feedback, bool updateUi, int platform)
 {
     QString error;
-    const LegLengthParameters parameters = currentLegParameters();
-    if (!LegLengthCalculator::validate(parameters, &error)) {
-        updateCollectStatus(platform, error);
+    const auto& parameters = m_legParameters;
+    if (!m_legError.isEmpty()) {
+        if (updateUi) updateCollectStatus(platform, m_legError);
         return;
     }
 
     const QVector<double> increments = platform == LowerPlatform
-        ? LegLengthCalculator::calculateLowerIncrements(feedback.motorPositions, m_lowerEncoderHomeCounts, parameters)
+        ? LegLengthCalculator::calculateLowerIncrements(feedback.motorPositions, m_encoderZero.home(), parameters)
         : LegLengthCalculator::calculate(feedback.motorPositions, parameters);
     QVector<double> absoluteLengths;
     if (platform == LowerPlatform) {
@@ -1872,10 +1648,11 @@ void MainWindow::handlePeriodicFeedback(const rwcontrol::Feedback& feedback, boo
                 absoluteLengths.append(homeLengths[i] + increments[i]);
             }
         }
-        if (m_lowerFkCsv.isOpen()) {
+        if (m_lowerFkCsv.active()) {
             if (feedback.errorCode == 0) {
                 processLowerFk(absoluteLengths, updateUi);
             } else {
+                ++m_poseGeneration;
                 ui->realtimePanel->clearSample();
                 if (updateUi) showLowerFkStatus(QString::fromUtf8("下平台故障，暂停正解"));
             }
@@ -1883,6 +1660,16 @@ void MainWindow::handlePeriodicFeedback(const rwcontrol::Feedback& feedback, boo
     }
     if (updateUi) {
         updateLegTable(platform, feedback, increments, absoluteLengths);
+        if (platform == LowerPlatform && ui->chartPanel->isVisible()) {
+            const auto time = m_periodicUiClock.elapsed();
+            ui->chartPanel->appendLegs(time, increments);
+            ui->chartPanel->appendTorques(time, feedback.motorTorques);
+            if (absoluteLengths.size() == 6 && ui->chartPanel->showingComparison()) {
+                const bool samePlatform = platformForSender(m_commandHost, m_commandPort) == LowerPlatform;
+                ui->chartPanel->appendTargetVsMeasured(time, absoluteLengths,
+                    samePlatform ? ui->realtimePanel->commandLengths() : QVector<double>{});
+            }
+        }
     }
 
     if (m_recorders[platform].isRecording()) {
@@ -1909,7 +1696,6 @@ void MainWindow::updateLegTable(int platform, const rwcontrol::Feedback& feedbac
         const qint32 position = motor < feedback.motorPositions.size() ? feedback.motorPositions[motor] : 0;
         const qint32 torque = motor < feedback.motorTorques.size() ? feedback.motorTorques[motor] : 0;
 
-        table->item(row, 0)->setText(QString("L%1").arg(row + 1));
         table->item(row, 1)->setText(QString::number(position));
         table->item(row, 2)->setText(QString::number(torque));
         table->item(row, 3)->setText(row < increments.size()
@@ -1938,7 +1724,7 @@ QString MainWindow::defaultCsvPath(int platform) const
     const QString fileName = QString("leg_length_%1_%2.csv")
                                  .arg(platform == LowerPlatform ? QStringLiteral("lower") : QStringLiteral("upper"))
                                  .arg(QDateTime::currentDateTime().toString("yyyyMMdd_HHmmss"));
-    return QDir(QCoreApplication::applicationDirPath()).filePath(fileName);
+    return AppPaths::recording(fileName);
 }
 
 quint8 MainWindow::currentCommandFromCombo(const QString& text) const

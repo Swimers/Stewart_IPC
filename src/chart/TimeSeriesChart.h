@@ -1,18 +1,18 @@
 #pragma once
 
+#include <QElapsedTimer>
 #include <QHash>
+#include <QChart>
+#include <QChartView>
+#include <QLineSeries>
+#include <QValueAxis>
 #include <QStringList>
 #include <QVector>
 #include <QWidget>
 
-QT_BEGIN_NAMESPACE
-namespace QtCharts {
-class QChart;
-class QChartView;
-class QLineSeries;
-class QValueAxis;
-}
-QT_END_NAMESPACE
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+QT_CHARTS_USE_NAMESPACE
+#endif
 
 namespace stewart {
 
@@ -49,18 +49,19 @@ private:
     void trim();
     void rescaleAxes();
 
-    QtCharts::QChart*      m_chart = nullptr;
-    QtCharts::QChartView*  m_view = nullptr;
-    QtCharts::QValueAxis*  m_axisX = nullptr;
-    QtCharts::QValueAxis*  m_axisYprim = nullptr;
-    QtCharts::QValueAxis*  m_axisYsec = nullptr;
+    QChart*      m_chart = nullptr;
+    QChartView*  m_view = nullptr;
+    QValueAxis*  m_axisX = nullptr;
+    QValueAxis*  m_axisYprim = nullptr;
+    QValueAxis*  m_axisYsec = nullptr;
     QStringList            m_primaryNames;
     QStringList            m_secondaryNames;
-    QHash<QString, QtCharts::QLineSeries*> m_series;
+    QHash<QString, QLineSeries*> m_series;
 
     WindowMode m_mode = WindowMode::LastNSamples;
     int        m_maxN = 1000;
     double     m_maxSeconds = 30.0;
+    QElapsedTimer m_axisClock;
     bool       m_live = true;
 };
 

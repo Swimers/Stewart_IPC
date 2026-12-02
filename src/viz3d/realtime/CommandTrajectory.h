@@ -1,6 +1,7 @@
 #pragma once
 
 #include "data/TargetState.h"
+#include "kinematics/ForwardKinematics.h"
 
 #include <QElapsedTimer>
 #include <QString>

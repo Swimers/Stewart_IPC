@@ -83,11 +83,12 @@ void ChartPanel::rewireLiveness(int currentIndex)
 
 void ChartPanel::appendLegs(qint64 tMs, const QVector<double>& legsMm)
 {
-    m_legs->appendSample(tMs, legsMm);
+    if (legsMm.size() == 6) m_legs->appendSample(tMs, legsMm);
 }
 
 void ChartPanel::appendTorques(qint64 tMs, const QVector<qint32>& torques)
 {
+    if (!m_torques->isLive()) return;
     QVector<double> dbl;
     dbl.reserve(torques.size());
     for (qint32 v : torques) {
@@ -98,6 +99,7 @@ void ChartPanel::appendTorques(qint64 tMs, const QVector<qint32>& torques)
 
 void ChartPanel::appendPose(qint64 tMs, const Pose6& pose)
 {
+    if (!m_pose->isLive()) return;
     const QVector<double> pos = {pose.x, pose.y, pose.z};
     const QVector<double> rot = {
         pose.roll * kRad2Deg,
@@ -107,33 +109,11 @@ void ChartPanel::appendPose(qint64 tMs, const Pose6& pose)
     m_pose->appendSample(tMs, pos, rot);
 }
 
-void ChartPanel::appendTargetVsMeasured(qint64 tMs,
-                                         const TargetSample& target,
-                                         const Pose6& measured,
-                                         const QVector<double>& legsMm)
+void ChartPanel::appendTargetVsMeasured(qint64 time, const QVector<double>& measured,
+                                        const QVector<double>& target)
 {
-    Q_UNUSED(measured);
-
-    // Series order: 6 measured (solid) + 6 target (dashed)
-    QVector<double> combined;
-    combined.reserve(12);
-    for (int i = 0; i < 6; ++i) {
-        combined.append(i < legsMm.size() ? legsMm[i] : 0.0);
-    }
-    if (target.cmd == 0x21) {
-        for (int i = 0; i < 6; ++i) {
-            combined.append(static_cast<double>(target.values[i]));
-        }
-    } else {
-        // For non-leg-length targets, hold the dashed lines at the latest
-        // measured value so the gap visualises only the residual the operator
-        // actually commanded against.
-        for (int i = 0; i < 6; ++i) {
-            combined.append(i < legsMm.size() ? legsMm[i] : 0.0);
-        }
-    }
-    m_target->appendSample(tMs, combined);
-    m_lastTargetCmd = target.cmd;
+    if (m_tabs->currentWidget() == m_target)
+        m_target->appendSample(time, measured + target);
 }
 
 void ChartPanel::setWindowMode(TimeSeriesChart::WindowMode m, int n, double seconds)

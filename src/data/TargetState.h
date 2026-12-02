@@ -1,13 +1,10 @@
 #pragma once
 
-#include "geometry/StewartGeometry.h"
-#include "kinematics/ForwardKinematics.h"
 
 #include <QObject>
 #include <QVector>
 
 #include <array>
-#include <optional>
 
 namespace stewart {
 
@@ -40,22 +37,11 @@ public:
 
     TargetSample latest() const { return m_latest; }
 
-    // Maps the captured target onto a 6-DOF pose suitable for the ghost overlay.
-    //   0x20  : protocol values = (z, roll, pitch, yaw, x, y) in mm / deg.
-    //   0x18  : values = (roll, pitch, yaw) in deg; xyz inherits currentMeasured.
-    //   0x21  : values = 6 leg-length targets in mm; solved via an internal FK
-    //           instance (separate seed from the live FK to avoid contention).
-    //   other / None : std::nullopt.
-    std::optional<Pose6> toTargetPose(const StewartGeometry& g,
-                                       const Pose6& currentMeasured) const;
-
 signals:
     void targetUpdated(const TargetSample& sample);
 
 private:
     TargetSample m_latest;
-    mutable ForwardKinematics m_ghostFk;  // seeded independently from the main FK
-    mutable StewartGeometry   m_ghostGeom;
 };
 
 } // namespace stewart

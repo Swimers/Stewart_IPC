@@ -27,6 +27,7 @@ public:
     void setTarget(const TargetSample& target);
     void setSineCommand(const QVector<float>& parameters);
     void stopCommand();
+    QVector<double> commandLengths() const;
 
 private:
     void refresh();

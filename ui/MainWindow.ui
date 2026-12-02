@@ -2433,7 +2433,7 @@
       </widget>
       <widget class="QWidget" name="chartsTab">
        <attribute name="title">
-        <string>曲线</string>
+        <string>下平台曲线</string>
        </attribute>
        <layout class="QVBoxLayout" name="chartsLayout">
         <item>

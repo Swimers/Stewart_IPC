@@ -3,10 +3,7 @@
 #include <QString>
 #include <QVector>
 
-#include <condition_variable>
-#include <deque>
-#include <mutex>
-#include <thread>
+#include "CsvWriter.h"
 
 #include "device/ImuSerialClient.h"
 #include "protocol/RwProtocol.h"
@@ -26,6 +23,8 @@ public:
     bool isRecording() const;
     int sampleCount() const;
     QString filePath() const;
+    QString takeError() { return m_writer.takeError(); }
+    int writtenRows() const { return m_writer.written(); }
 
     bool appendSample(const rwcontrol::Feedback& feedback,
                       const QVector<double>& increments,
@@ -35,14 +34,7 @@ public:
     bool insertSeparator(const QString& label);
 
 private:
-    mutable std::mutex m_mutex;
-    std::condition_variable m_queueReady;
-    std::thread m_writerThread;
-    std::deque<QString> m_pendingRows;
-    QString m_filePath;
-    QString m_asyncError;
+    CsvWriter m_writer;
     bool m_includeAbsoluteLengths = false;
-    bool m_running = false;
-    bool m_stopRequested = false;
     int m_sampleCount = 0;
 };

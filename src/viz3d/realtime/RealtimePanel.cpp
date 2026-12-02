@@ -203,9 +203,15 @@ bool RealtimePanel::acceptable(const Pose6& pose, const QVector<double>& lengths
     return true;
 }
 
+QVector<double> RealtimePanel::commandLengths() const
+{
+    CommandTrajectory::Frame frame;
+    return m_command.evaluate(&frame, nullptr) ? frame.lengths : QVector<double>{};
+}
+
 void RealtimePanel::refresh()
 {
-    if (!m_view) return;
+    if (!m_view || !isVisible()) return;
     const bool sampled = m_source->currentIndex() == 0;
     const bool legMode = m_mode->currentIndex() == 0;
     QVector<double> lengths;

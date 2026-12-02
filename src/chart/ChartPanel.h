@@ -27,13 +27,11 @@ public:
     void appendLegs(qint64 tMs, const QVector<double>& legsMm);
     void appendTorques(qint64 tMs, const QVector<qint32>& torques);
     void appendPose(qint64 tMs, const Pose6& pose);
-    void appendTargetVsMeasured(qint64 tMs,
-                                const TargetSample& target,
-                                const Pose6& measured,
-                                const QVector<double>& legsMm);
+    void appendTargetVsMeasured(qint64 time, const QVector<double>& measured, const QVector<double>& target);
 
     void setWindowMode(TimeSeriesChart::WindowMode m, int n, double seconds);
     void clearAll();
+    bool showingComparison() const { return m_target->isLive(); }
 
     qint64 elapsedMs() const { return m_clock.elapsed(); }
 
@@ -46,7 +44,6 @@ private:
     TimeSeriesChart*  m_pose = nullptr;
     TimeSeriesChart*  m_target = nullptr;
     QElapsedTimer     m_clock;
-    quint8            m_lastTargetCmd = 0;
 };
 
 } // namespace stewart

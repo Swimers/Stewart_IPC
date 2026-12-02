@@ -13,7 +13,7 @@
 
 namespace stewart {
 
-using namespace QtCharts;
+
 
 namespace {
 
@@ -144,11 +144,18 @@ void TimeSeriesChart::appendSample(qint64 elapsedMs,
     for (int i = 0; i < m_primaryNames.size() && i < primary.size(); ++i) {
         m_series.value(m_primaryNames[i])->append(x, primary[i]);
     }
+    for (int i = primary.size(); i < m_primaryNames.size(); ++i) {
+        auto* absent = m_series.value(m_primaryNames[i]);
+        if (absent->count()) absent->clear();
+    }
     for (int i = 0; i < m_secondaryNames.size() && i < secondary.size(); ++i) {
         m_series.value(m_secondaryNames[i])->append(x, secondary[i]);
     }
     trim();
-    rescaleAxes();
+    if (!m_axisClock.isValid() || m_axisClock.elapsed() >= 150) {
+        rescaleAxes();
+        m_axisClock.start();
+    }
 }
 
 void TimeSeriesChart::setWindow(WindowMode mode, int n, double seconds)
@@ -171,6 +178,7 @@ void TimeSeriesChart::clear()
         s->clear();
     }
     m_axisX->setRange(0.0, m_maxSeconds);
+    m_axisClock.invalidate();
 }
 
 void TimeSeriesChart::trim()
@@ -209,8 +217,8 @@ void TimeSeriesChart::trim()
 
 void TimeSeriesChart::rescaleAxes()
 {
-    qreal xMax = m_maxSeconds;
-    qreal xMin = 0.0;
+    qreal xMax = 0.0;
+    qreal xMin = std::numeric_limits<qreal>::infinity();
     qreal yMinPrim = std::numeric_limits<qreal>::infinity();
     qreal yMaxPrim = -std::numeric_limits<qreal>::infinity();
     qreal yMinSec = std::numeric_limits<qreal>::infinity();
@@ -222,6 +230,7 @@ void TimeSeriesChart::rescaleAxes()
             yMinPrim = std::min(yMinPrim, p.y());
             yMaxPrim = std::max(yMaxPrim, p.y());
             xMax = std::max(xMax, p.x());
+            xMin = std::min(xMin, p.x());
         }
     }
     for (const QString& name : m_secondaryNames) {
@@ -230,13 +239,16 @@ void TimeSeriesChart::rescaleAxes()
             yMinSec = std::min(yMinSec, p.y());
             yMaxSec = std::max(yMaxSec, p.y());
             xMax = std::max(xMax, p.x());
+            xMin = std::min(xMin, p.x());
         }
     }
 
     if (m_mode == WindowMode::LastTSeconds) {
         xMin = std::max(0.0, xMax - m_maxSeconds);
-    } else {
-        xMin = std::max(0.0, xMax - m_maxSeconds);
+        xMax = std::max(xMax, m_maxSeconds);
+    } else if (!std::isfinite(xMin)) {
+        xMin = 0;
+        xMax = m_maxSeconds;
     }
     m_axisX->setRange(xMin, xMax + 0.001);
 

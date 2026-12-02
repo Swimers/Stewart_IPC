@@ -1,4 +1,5 @@
 ﻿#include "MainWindow.h"
+#include "AppPaths.h"
 
 #include "compensation/PoseCompensator.h"
 #include "geometry/StewartGeometry.h"
@@ -46,8 +47,7 @@ int runSelfTest()
     using stewart::ForwardKinematics;
     using stewart::Pose6;
 
-    const QDir compensationConfigDirectory(
-        QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("config")));
+    const QDir compensationConfigDirectory = AppPaths::models();
     const QStringList compensationModels = compensationConfigDirectory.entryList(
         QStringList() << QStringLiteral("*compensation*.json"), QDir::Files, QDir::Name);
     if (compensationModels.isEmpty()) {

@@ -16,6 +16,8 @@
 #include "data/CsvRecorder.h"
 #include "data/LegLengthCalculator.h"
 #include "data/TargetState.h"
+#include "data/EncoderZero.h"
+#include "data/ScriptSequence.h"
 #include "device/ImuSerialClient.h"
 #include "device/UdpClient.h"
 #include "geometry/StewartGeometry.h"
@@ -70,7 +72,7 @@ private:
     void chooseCsvPath(int platform);
     void updateCollectStatus(int platform, const QString& text);
     void insertCollectionSeparator(const QString& label);
-    bool sendPacket(const QByteArray& packet, const QString& label);
+    bool sendPacket(const QByteArray& packet, const QString& label, bool tracksTrajectory = false);
     void sendCustomPacket();
     void sendFollow3();
     void sendFollow6();
@@ -79,6 +81,8 @@ private:
     void advanceMotionScript();
     void stopMotionScript(const QString& reason);
     bool saveScriptPoint();
+    void sampleScriptFeedback(const rwcontrol::Feedback& feedback);
+    void sampleScriptImu(const imu::ImuSample& sample);
     void browseCompensationModel();
     void loadCompensationModel();
     bool previewCompensation(bool showErrorDialog = false);
@@ -113,6 +117,10 @@ private:
     bool shouldUpdatePeriodicUi(int platform);
 
     Ui::MainWindow* ui = nullptr;
+    struct Endpoint { QHostAddress host; quint16 port; bool enabled; };
+    std::array<Endpoint, kPlatformCount> m_sources{};
+    LegLengthParameters m_legParameters;
+    QString m_legError;
     UdpClient m_udp;
     static constexpr int kImuChannelCount = 4;
     struct ImuChannelWidgets {
@@ -156,11 +164,8 @@ private:
     QTimer m_scriptTimer;
     QHostAddress m_scriptHost;
     quint16 m_scriptPort = 0;
-    int m_scriptIndex = 0;
+    ScriptSequence m_scriptSequence;
     int m_scriptIntervalMs = 0;
-    bool m_scriptReturnHome = false;
-    bool m_scriptHomePhase = false;
-    bool m_scriptRunning = false;
     QFile m_scriptCsv;
     bool m_scriptSampling = false;
     int m_scriptWindowMs = 0;
@@ -178,12 +183,15 @@ private:
     imu::ImuProtocol m_scriptImuProtocol = imu::ImuProtocol::Auto;
     std::array<double, 3> m_scriptImuSin{};
     std::array<double, 3> m_scriptImuCos{};
-    std::array<qint64, 6> m_lowerEncoderSums{};
-    int m_lowerEncoderSamples = 0;
-    QVector<double> m_lowerEncoderHomeCounts;
-    stewart::ForwardKinematics m_lowerFk{stewart::StewartGeometry{}};
-    QFile m_lowerFkCsv;
-    QElapsedTimer m_lowerFkFlushClock;
+    EncoderZero m_encoderZero;
+    void resetPoseSession();
+    void displayPose(const QDateTime& timestamp, const stewart::Pose6& pose);
+    stewart::StewartGeometry m_fkGeometry;
+    std::shared_ptr<stewart::ForwardKinematics> m_poseSolver;
+    quint64 m_poseGeneration = 0;
+    CsvWriter m_lowerFkCsv;
+    QHostAddress m_commandHost;
+    quint16 m_commandPort = 0;
     stewart::PoseCompensator m_poseCompensator;
     stewart::PoseCompensator::Pose m_compensationOutput{};
     bool m_compensationOutsideRange = false;

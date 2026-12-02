@@ -1,23 +1,10 @@
 ﻿#include "CsvRecorder.h"
 
 #include <QDateTime>
-#include <QElapsedTimer>
-#include <QFile>
-#include <QIODevice>
 #include <QLocale>
 #include <QStringList>
-#include <QTextStream>
-#include <QtGlobal>
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-#include <QStringConverter>
-#endif
-
-#include <chrono>
 
 namespace {
-
-constexpr int kFlushIntervalMs = 1000;
-constexpr int kFlushSampleInterval = 1000;
 
 QString csvCell(const QString& value)
 {
@@ -164,158 +151,16 @@ bool CsvRecorder::start(const QString& filePath, bool includeAbsoluteLengths, QS
             headers << QStringLiteral("L%1_abs_mm").arg(leg);
         }
     }
-    const QString headerLine = csvLine(headers);
-
-    {
-        std::lock_guard<std::mutex> lock(m_mutex);
-        m_filePath = filePath;
-        m_includeAbsoluteLengths = includeAbsoluteLengths;
-        m_asyncError.clear();
-        m_pendingRows.clear();
-        m_sampleCount = 0;
-        m_stopRequested = false;
-        m_running = true;
-    }
-
-    std::mutex startupMutex;
-    std::condition_variable startupReady;
-    bool startupDone = false;
-    bool startupOk = false;
-    QString startupError;
-
-    m_writerThread = std::thread([this, filePath, headerLine, &startupMutex, &startupReady, &startupDone, &startupOk, &startupError]() {
-        QFile file(filePath);
-        if (!file.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate)) {
-            {
-                std::lock_guard<std::mutex> lock(startupMutex);
-                startupError = file.errorString();
-                startupDone = true;
-                startupOk = false;
-            }
-            startupReady.notify_one();
-            return;
-        }
-
-        QTextStream stream(&file);
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-        stream.setEncoding(QStringConverter::Utf8);
-#else
-        stream.setCodec("UTF-8");
-#endif
-        stream << QChar(0xFEFF);
-        stream << headerLine;
-        stream.flush();
-
-        {
-            std::lock_guard<std::mutex> lock(startupMutex);
-            startupDone = true;
-            startupOk = true;
-        }
-        startupReady.notify_one();
-
-        QElapsedTimer flushClock;
-        flushClock.start();
-        int rowsSinceFlush = 0;
-
-        while (true) {
-            std::deque<QString> rows;
-            bool shouldStop = false;
-            {
-                std::unique_lock<std::mutex> lock(m_mutex);
-                m_queueReady.wait_for(lock, std::chrono::milliseconds(200), [this]() {
-                    return m_stopRequested || !m_pendingRows.empty();
-                });
-                rows.swap(m_pendingRows);
-                shouldStop = m_stopRequested;
-            }
-
-            for (const QString& row : rows) {
-                stream << row;
-            }
-            rowsSinceFlush += static_cast<int>(rows.size());
-
-            if (rowsSinceFlush >= kFlushSampleInterval || flushClock.elapsed() >= kFlushIntervalMs || shouldStop) {
-                stream.flush();
-                rowsSinceFlush = 0;
-                flushClock.restart();
-            }
-
-            if (stream.status() != QTextStream::Ok) {
-                std::lock_guard<std::mutex> lock(m_mutex);
-                m_asyncError = QString::fromUtf8("CSV 写入失败");
-                m_running = false;
-                break;
-            }
-
-            if (shouldStop && rows.empty()) {
-                break;
-            }
-        }
-
-        stream.flush();
-        file.close();
-    });
-
-    {
-        std::unique_lock<std::mutex> lock(startupMutex);
-        startupReady.wait(lock, [&startupDone]() { return startupDone; });
-    }
-
-    if (!startupOk) {
-        if (m_writerThread.joinable()) {
-            m_writerThread.join();
-        }
-        {
-            std::lock_guard<std::mutex> lock(m_mutex);
-            m_running = false;
-            m_stopRequested = false;
-        }
-        if (error != nullptr) {
-            *error = startupError;
-        }
-        return false;
-    }
-    return true;
-}
-
-void CsvRecorder::stop()
-{
-    {
-        std::lock_guard<std::mutex> lock(m_mutex);
-        if (!m_running && !m_writerThread.joinable()) {
-            m_sampleCount = 0;
-            return;
-        }
-        m_stopRequested = true;
-    }
-    m_queueReady.notify_one();
-    if (m_writerThread.joinable()) {
-        m_writerThread.join();
-    }
-    std::lock_guard<std::mutex> lock(m_mutex);
-    m_pendingRows.clear();
-    m_running = false;
-    m_stopRequested = false;
+    m_includeAbsoluteLengths = includeAbsoluteLengths;
     m_sampleCount = 0;
+    return m_writer.start(filePath, QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text,
+                          QByteArray::fromHex("efbbbf") + csvLine(headers).toUtf8(), error);
 }
 
-bool CsvRecorder::isRecording() const
-{
-    std::lock_guard<std::mutex> lock(m_mutex);
-    return m_running;
-}
-
-int CsvRecorder::sampleCount() const
-{
-    std::lock_guard<std::mutex> lock(m_mutex);
-    return m_sampleCount;
-}
-
-QString CsvRecorder::filePath() const
-{
-    std::lock_guard<std::mutex> lock(m_mutex);
-    return m_filePath;
-}
+void CsvRecorder::stop() { m_writer.stop(); }
+bool CsvRecorder::isRecording() const { return m_writer.active(); }
+int CsvRecorder::sampleCount() const { return m_sampleCount; }
+QString CsvRecorder::filePath() const { return m_writer.fileName(); }
 
 bool CsvRecorder::appendSample(const rwcontrol::Feedback& feedback,
                                 const QVector<double>& increments,
@@ -323,89 +168,53 @@ bool CsvRecorder::appendSample(const rwcontrol::Feedback& feedback,
                                 const QVector<ImuSnapshot>& imuSnapshots,
                                 QString* error)
 {
-    bool includeAbsoluteLengths;
-    {
-        std::lock_guard<std::mutex> lock(m_mutex);
-        if (!m_running) {
-            if (error != nullptr) {
-                *error = "CSV 文件未打开";
-            }
-            return false;
-        }
-        if (!m_asyncError.isEmpty()) {
-            if (error != nullptr) {
-                *error = m_asyncError;
-            }
-            return false;
-        }
-        includeAbsoluteLengths = m_includeAbsoluteLengths;
-    }
+    const auto timestamp = QDateTime::currentDateTime();
+    const bool includeAbsoluteLengths = m_includeAbsoluteLengths;
+    const bool accepted = m_writer.append([feedback, increments, absoluteLengths, imuSnapshots,
+                                           timestamp, includeAbsoluteLengths]() {
+        QStringList cells;
+        cells << timestamp.toString(Qt::ISODateWithMs)
+              << QString("0x%1").arg(static_cast<int>(feedback.cmd), 2, 16, QLatin1Char('0')).toUpper()
+              << (feedback.crcOk ? "1" : "0")
+              << QString("0x%1").arg(static_cast<int>(feedback.errorCode), 2, 16, QLatin1Char('0')).toUpper();
 
-    QStringList cells;
-    cells << QDateTime::currentDateTime().toString(Qt::ISODateWithMs)
-          << QString("0x%1").arg(static_cast<int>(feedback.cmd), 2, 16, QLatin1Char('0')).toUpper()
-          << (feedback.crcOk ? "1" : "0")
-          << QString("0x%1").arg(static_cast<int>(feedback.errorCode), 2, 16, QLatin1Char('0')).toUpper();
-
-    for (int index = 0; index < 6; ++index) {
-        cells << QString::number(index < feedback.motorPositions.size() ? feedback.motorPositions[index] : 0);
-    }
-    for (int index = 0; index < 6; ++index) {
-        cells << QString::number(index < feedback.motorTorques.size() ? feedback.motorTorques[index] : 0);
-    }
-    for (int index = 0; index < 6; ++index) {
-        cells << (index < increments.size() ? number(increments[index]) : QString());
-    }
-
-    // Keep legacy column positions. Solved poses are written to their own file.
-    for (int index = 0; index < 7; ++index) cells.append(QString());
-
-    for (int channel = 0; channel < 4; ++channel) {
-        if (channel < imuSnapshots.size()) {
-            appendImuCells(cells, imuSnapshots[channel]);
-        } else {
-            appendEmptyImuCells(cells);
-        }
-    }
-    if (includeAbsoluteLengths) {
         for (int index = 0; index < 6; ++index) {
-            cells << (index < absoluteLengths.size() ? number(absoluteLengths[index]) : QString());
+            cells << QString::number(index < feedback.motorPositions.size() ? feedback.motorPositions[index] : 0);
         }
-    }
+        for (int index = 0; index < 6; ++index) {
+            cells << QString::number(index < feedback.motorTorques.size() ? feedback.motorTorques[index] : 0);
+        }
+        for (int index = 0; index < 6; ++index) {
+            cells << (index < increments.size() ? number(increments[index]) : QString());
+        }
 
-    {
-        std::lock_guard<std::mutex> lock(m_mutex);
-        if (!m_running) {
-            if (error != nullptr) {
-                *error = "CSV 文件未打开";
+        // Keep legacy column positions. Solved poses are written to their own file.
+        for (int index = 0; index < 7; ++index) cells.append(QString());
+
+        for (int channel = 0; channel < 4; ++channel) {
+            if (channel < imuSnapshots.size()) {
+                appendImuCells(cells, imuSnapshots[channel]);
+            } else {
+                appendEmptyImuCells(cells);
             }
-            return false;
         }
-        m_pendingRows.push_back(csvLine(cells));
-        ++m_sampleCount;
-    }
-    m_queueReady.notify_one();
-    return true;
+        if (includeAbsoluteLengths) {
+            for (int index = 0; index < 6; ++index) {
+                cells << (index < absoluteLengths.size() ? number(absoluteLengths[index]) : QString());
+            }
+        }
+
+        return csvLine(cells).toUtf8();
+    });
+    if (accepted) ++m_sampleCount;
+    else if (error) *error = QString::fromUtf8("记录已停止接收样本");
+    return accepted;
 }
 
 bool CsvRecorder::insertSeparator(const QString& label)
 {
-    {
-        std::lock_guard<std::mutex> lock(m_mutex);
-        if (!m_running) {
-            return false;
-        }
-    }
-
-    const QString ts = QDateTime::currentDateTime().toString(Qt::ISODateWithMs);
-    const QString row = QString("%1,>>> %2 <<<\n").arg(ts, label);
-    {
-        std::lock_guard<std::mutex> lock(m_mutex);
-        if (!m_running) {
-            return false;
-        }
-        m_pendingRows.push_back(row);
-    }
-    m_queueReady.notify_one();
-    return true;
+    const auto timestamp = QDateTime::currentDateTime();
+    return m_writer.append([timestamp, label] {
+        return QString("%1,>>> %2 <<<\n").arg(timestamp.toString(Qt::ISODateWithMs), label).toUtf8();
+    });
 }
