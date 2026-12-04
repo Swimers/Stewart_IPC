@@ -80,6 +80,7 @@ private:
     void startMotionScript();
     void advanceMotionScript();
     void stopMotionScript(const QString& reason);
+    QVector<float> motionScriptCommand(int index) const;
     bool saveScriptPoint();
     void sampleScriptFeedback(const rwcontrol::Feedback& feedback);
     void sampleScriptImu(const imu::ImuSample& sample);
@@ -87,6 +88,7 @@ private:
     void loadCompensationModel();
     bool previewCompensation(bool showErrorDialog = false);
     void sendCompensatedPose();
+    static QVector<float> followPoseProtocolValues(const stewart::PoseCompensator::Pose& pose);
     void sendSineMotion();
     void sendRealtimeAxis();
     void sendRealtimePose();
@@ -159,8 +161,12 @@ private:
     std::array<qint64, kPlatformCount> m_lastPeriodicUiMs{{-1, -1}};
     QTimer m_imuUiTimer;
     QTimer m_lowerEncoderZeroTimer;
-    struct ScriptPoint { QVector<float> values; quint8 speed = 1; };
+    struct ScriptPoint {
+        stewart::PoseCompensator::Pose pose{};
+        quint8 speed = 1;
+    };
     QVector<ScriptPoint> m_scriptPoints;
+    QVector<QVector<float>> m_scriptCompensatedCommands;
     QTimer m_scriptTimer;
     QHostAddress m_scriptHost;
     quint16 m_scriptPort = 0;

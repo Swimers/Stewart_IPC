@@ -4,9 +4,13 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QDir>
+#include <QDoubleSpinBox>
+#include <QEventLoop>
 #include <QFile>
+#include <QFileDialog>
 #include <QLabel>
 #include <QLineEdit>
+#include <QNetworkDatagram>
 #include <QPushButton>
 #include <QSpinBox>
 #include <QTabWidget>
@@ -55,11 +59,96 @@ void verifyCsv(const QString& path, int count, bool lower)
     }
     require(file.atEnd(), "unexpected rows");
 }
+
+void verifyScriptCompensation()
+{
+    MainWindow window;
+    QUdpSocket receiver, local;
+    for (auto* socket : {&receiver, &local})
+        require(socket->bind(QHostAddress(QHostAddress::LocalHost), quint16(0)), "script loopback bind");
+    window.findChild<QSpinBox*>("localPortSpinBox")->setValue(local.localPort());
+    local.close();
+    window.findChild<QLineEdit*>("targetIpLineEdit")->setText("127.0.0.1");
+    window.findChild<QSpinBox*>("targetPortSpinBox")->setValue(receiver.localPort());
+    window.findChild<QDoubleSpinBox*>("scriptIntervalSpin")->setValue(0.1);
+
+    const QDir appDir(QCoreApplication::applicationDirPath());
+    QTemporaryDir files(appDir.filePath("script-compensation-test-XXXXXX"));
+    require(files.isValid(), "script test directory");
+    auto loadScript = [&](const QByteArray& points) {
+        const auto path = files.filePath("test.json");
+        QFile file(path);
+        const QByteArray script = "{\"points\":[" + points + "]}";
+        require(file.open(QIODevice::WriteOnly) && file.write(script) == script.size(), "write test script");
+        file.close();
+        QTimer::singleShot(0, [&window, path] {
+            auto* dialog = window.findChild<QFileDialog*>();
+            require(dialog != nullptr, "script file dialog");
+            dialog->selectFile(path);
+            QMetaObject::invokeMethod(dialog, "accept");
+        });
+        window.findChild<QPushButton*>("scriptLoadButton")->click();
+        require(window.findChild<QLineEdit*>("scriptPathEdit")->text() == path, "script loaded");
+    };
+    auto nextPacket = [&] {
+        if (!receiver.hasPendingDatagrams()) {
+            QEventLoop wait;
+            QObject::connect(&receiver, &QUdpSocket::readyRead, &wait, &QEventLoop::quit);
+            QTimer::singleShot(1000, &wait, &QEventLoop::quit);
+            wait.exec();
+        }
+        require(receiver.hasPendingDatagrams(), "script packet received");
+        return receiver.receiveDatagram().data();
+    };
+
+    auto* modelPath = window.findChild<QLineEdit*>("compensationModelPathLineEdit");
+    auto* loadModel = window.findChild<QPushButton*>("compensationLoadButton");
+    modelPath->setText(appDir.filePath("config/fnn/aqpso_sofnn_attitude_compensation_model.json"));
+    loadModel->click();
+    auto* compensate = window.findChild<QCheckBox*>("scriptCompensationCheck");
+    auto* start = window.findChild<QPushButton*>("scriptStartButton");
+    auto* stop = window.findChild<QPushButton*>("scriptStopButton");
+    auto* status = window.findChild<QLabel*>("scriptStatusLabel");
+    const QByteArray reference = R"({"x":40,"y":0,"z":0,"a":0,"b":0,"c":0,"speed":7})";
+    loadScript(reference);
+    require(!compensate->isChecked(), "script compensation defaults off");
+    start->click();
+    require(nextPacket() == rwcontrol::buildFollow6(0x20, {0, 0, 0, 0, 40, 0}, 7), "uncompensated packet");
+    stop->click();
+
+    compensate->setChecked(true);
+    const QByteArray outOfRange = R"({"x":40,"y":0,"z":0,"a":0,"b":4,"c":0,"speed":7})";
+    loadScript(reference + ',' + outOfRange);
+    start->click();
+    require(start->isEnabled() && status->text().contains(QString::fromUtf8("第 2 点"))
+            && !receiver.hasPendingDatagrams(), "preflight rejects a later out-of-range point");
+
+    loadScript(reference + ',' + reference);
+    window.findChild<QCheckBox*>("scriptHomeCheck")->setChecked(true);
+    start->click();
+    const auto expected = rwcontrol::buildFollow6(0x20,
+        {0, -0.007107219950725718f, -0.007035188597609265f, -0.42237398077761434f, 40, 0}, 7);
+    require(!compensate->isEnabled() && nextPacket() == expected, "compensated reference packet");
+    modelPath->setText(files.filePath("missing-model.json"));
+    loadModel->click();
+    require(nextPacket() == rwcontrol::buildPlatformToMiddle(), "return to middle packet");
+    require(nextPacket() == expected, "running script retains its prepared commands");
+    stop->click();
+    start->click();
+    require(start->isEnabled() && status->text().contains(QString::fromUtf8("加载有效模型"))
+            && !receiver.hasPendingDatagrams(), "missing model rejects the next run");
+}
 }
 
 int main(int argc, char** argv)
 {
+    const bool scriptTest = argc > 1 && QByteArray(argv[1]) == "--script-compensation";
+    if (scriptTest) QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
     QApplication app(argc, argv);
+    if (scriptTest) {
+        verifyScriptCompensation();
+        return 0;
+    }
     const int count = argc > 1 ? std::max(1, QByteArray(argv[1]).toInt()) : 100;
     QTemporaryDir output;
     require(output.isValid(), "temp directory");

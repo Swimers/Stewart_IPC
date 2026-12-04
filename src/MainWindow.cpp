@@ -989,15 +989,7 @@ void MainWindow::sendCompensatedPose()
         return;
     }
 
-    // Model/UI order: X,Y,Z,Roll,Pitch,Yaw.  Protocol 0x20 order: Z,A,B,C,X,Y.
-    const QVector<float> protocolValues = {
-        static_cast<float>(m_compensationOutput[2]),
-        static_cast<float>(m_compensationOutput[3]),
-        static_cast<float>(m_compensationOutput[4]),
-        static_cast<float>(m_compensationOutput[5]),
-        static_cast<float>(m_compensationOutput[0]),
-        static_cast<float>(m_compensationOutput[1]),
-    };
+    const QVector<float> protocolValues = followPoseProtocolValues(m_compensationOutput);
     const quint8 speed = static_cast<quint8>(ui->compensationSpeedSpinBox->value());
     if (sendPacket(rwcontrol::buildFollow6(0x20, protocolValues, speed),
                ui->compensationEnableCheckBox->isChecked()
@@ -1011,6 +1003,14 @@ void MainWindow::sendCompensatedPose()
             .arg(m_compensationOutput[0]).arg(m_compensationOutput[1])
             .arg(m_compensationOutput[2]).arg(m_compensationOutput[3])
             .arg(m_compensationOutput[4]).arg(m_compensationOutput[5]));
+}
+
+QVector<float> MainWindow::followPoseProtocolValues(const stewart::PoseCompensator::Pose& pose)
+{
+    // X,Y,Z,Roll,Pitch,Yaw -> Z,A,B,C,X,Y (CMD 0x20).
+    return {static_cast<float>(pose[2]), static_cast<float>(pose[3]),
+            static_cast<float>(pose[4]), static_cast<float>(pose[5]),
+            static_cast<float>(pose[0]), static_cast<float>(pose[1])};
 }
 
 void MainWindow::sendSineMotion()

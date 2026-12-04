@@ -9,6 +9,8 @@
 #include <QMessageBox>
 #include <QtMath>
 #include <cmath>
+#include <limits>
+#include <utility>
 
 void MainWindow::loadMotionScript()
 {
@@ -30,18 +32,19 @@ void MainWindow::loadMotionScript()
         QMessageBox::warning(this, QString::fromUtf8("脚本格式错误"), QString::fromUtf8("需要包含非空 points 数组的 JSON 对象。"));
         return;
     }
-    const QStringList names = {QStringLiteral("z"), QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("c"), QStringLiteral("x"), QStringLiteral("y")};
+    const QStringList names = {QStringLiteral("x"), QStringLiteral("y"), QStringLiteral("z"),
+                               QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("c")};
     int line = 0;
     for (const QJsonValue& item : list.toArray()) {
         ++line;
         const QJsonObject obj = item.toObject();
         ScriptPoint point;
         bool valid = item.isObject();
-        for (const QString& name : names) {
-            const QJsonValue v = obj.value(name);
+        for (int axis = 0; axis < names.size(); ++axis) {
+            const QJsonValue v = obj.value(names[axis]);
             const double d = v.toDouble();
             valid = valid && v.isDouble() && std::isfinite(d) && std::abs(d) <= 100000.0;
-            point.values.append(static_cast<float>(d));
+            point.pose[axis] = d;
         }
         const QJsonValue speed = obj.value(QStringLiteral("speed"));
         const double s = speed.toDouble();
@@ -70,6 +73,39 @@ void MainWindow::startMotionScript()
         QMessageBox::warning(this, QString::fromUtf8("未启用保存"), QString::fromUtf8("保存 IMU 姿态前请勾选保存下平台静态点。"));
         return;
     }
+    QVector<QVector<float>> compensatedCommands;
+    if (ui->scriptCompensationCheck->isChecked()) {
+        const auto reject = [this](const QString& reason) {
+            ui->scriptStatusLabel->setText(reason);
+            appendLog("ERR", reason);
+        };
+        if (!m_poseCompensator.isLoaded()) {
+            reject(QString::fromUtf8("脚本未启动：请在「位姿补偿」页加载有效模型。"));
+            return;
+        }
+        compensatedCommands.reserve(m_scriptPoints.size());
+        for (int index = 0; index < m_scriptPoints.size(); ++index) {
+            stewart::PoseCompensator::Pose residual{}, compensated{};
+            bool outsideRange = false;
+            QString error;
+            if (!m_poseCompensator.predict(m_scriptPoints[index].pose, &residual, &compensated,
+                                           &outsideRange, &error)) {
+                reject(QString::fromUtf8("脚本未启动：第 %1 点补偿推理失败：%2").arg(index + 1).arg(error));
+                return;
+            }
+            if (outsideRange) {
+                reject(QString::fromUtf8("脚本未启动：第 %1 点超出模型训练范围。").arg(index + 1));
+                return;
+            }
+            for (double value : compensated) {
+                if (!std::isfinite(value) || std::abs(value) > std::numeric_limits<float>::max()) {
+                    reject(QString::fromUtf8("脚本未启动：第 %1 点的补偿结果无法编码为 0x20 指令。").arg(index + 1));
+                    return;
+                }
+            }
+            compensatedCommands.append(followPoseProtocolValues(compensated));
+        }
+    }
     if (!ensureUdpBound() || !targetEndpoint(&m_scriptHost, &m_scriptPort)) return;
     if (ui->scriptSaveCheck->isChecked()) {
         QString error;
@@ -95,7 +131,11 @@ void MainWindow::startMotionScript()
             QMessageBox::warning(this, QString::fromUtf8("无法创建文件"), m_scriptCsv.errorString());
             return;
         }
-        const QByteArray header("index,z_cmd_mm,a_cmd_deg,b_cmd_deg,c_cmd_deg,x_cmd_mm,y_cmd_mm,speed,L1_mm,L2_mm,L3_mm,L4_mm,L5_mm,L6_mm,x_mm,y_mm,z_mm,roll_deg,pitch_deg,yaw_deg,imu_roll_deg,imu_pitch_deg,imu_yaw_deg,samples\n");
+        QByteArray header("index,z_cmd_mm,a_cmd_deg,b_cmd_deg,c_cmd_deg,x_cmd_mm,y_cmd_mm,speed,L1_mm,L2_mm,L3_mm,L4_mm,L5_mm,L6_mm,x_mm,y_mm,z_mm,roll_deg,pitch_deg,yaw_deg,imu_roll_deg,imu_pitch_deg,imu_yaw_deg,samples");
+        if (!compensatedCommands.isEmpty()) {
+            header += ",z_target_mm,a_target_deg,b_target_deg,c_target_deg,x_target_mm,y_target_mm";
+        }
+        header += '\n';
         if (m_scriptCsv.write(header) != header.size() || !m_scriptCsv.flush()) {
             const QString errorText = m_scriptCsv.errorString(); m_scriptCsv.close();
             QMessageBox::warning(this, QString::fromUtf8("写入失败"), errorText); return;
@@ -110,11 +150,16 @@ void MainWindow::startMotionScript()
         m_scriptImuChannel = -1;
     }
     m_scriptIntervalMs = qRound(ui->scriptIntervalSpin->value() * 1000.0);
+    m_scriptCompensatedCommands = std::move(compensatedCommands);
+    if (!m_scriptCompensatedCommands.isEmpty()) {
+        appendLog("SYS", QString::fromUtf8("脚本位姿补偿模型：%1").arg(m_poseCompensator.modelPath()));
+    }
     m_scriptSequence.start(m_scriptPoints.size(), ui->scriptHomeCheck->isChecked());
     ui->scriptLoadButton->setEnabled(false);
     ui->scriptStartButton->setEnabled(false);
     ui->scriptIntervalSpin->setEnabled(false);
     ui->scriptHomeCheck->setEnabled(false);
+    ui->scriptCompensationCheck->setEnabled(false);
     ui->scriptSaveCheck->setEnabled(false);
     ui->scriptWindowSpin->setEnabled(false);
     ui->scriptImuCombo->setEnabled(false);
@@ -126,6 +171,7 @@ void MainWindow::stopMotionScript(const QString& reason)
     if (!m_scriptSequence.running()) return;
     m_scriptTimer.stop();
     m_scriptSequence.stop();
+    m_scriptCompensatedCommands.clear();
     m_scriptSampling = false;
     if (m_scriptCsv.isOpen()) m_scriptCsv.close();
     m_scriptFk.reset();
@@ -133,11 +179,19 @@ void MainWindow::stopMotionScript(const QString& reason)
     ui->scriptStartButton->setEnabled(true);
     ui->scriptIntervalSpin->setEnabled(true);
     ui->scriptHomeCheck->setEnabled(true);
+    ui->scriptCompensationCheck->setEnabled(true);
     ui->scriptSaveCheck->setEnabled(true);
     ui->scriptWindowSpin->setEnabled(true);
     ui->scriptImuCombo->setEnabled(true);
     ui->scriptStatusLabel->setText(reason);
     appendLog("SYS", reason);
+}
+
+QVector<float> MainWindow::motionScriptCommand(int index) const
+{
+    return m_scriptCompensatedCommands.isEmpty()
+        ? followPoseProtocolValues(m_scriptPoints[index].pose)
+        : m_scriptCompensatedCommands[index];
 }
 
 void MainWindow::advanceMotionScript()
@@ -150,8 +204,17 @@ void MainWindow::advanceMotionScript()
         return;
     }
     const bool home = m_scriptSequence.next() == ScriptSequence::Next::Home;
-    const ScriptPoint point = m_scriptPoints[home ? m_scriptSequence.sentPoints() - 1 : m_scriptSequence.sentPoints()];
-    const QByteArray packet = home ? rwcontrol::buildPlatformToMiddle() : rwcontrol::buildFollow6(0x20, point.values, point.speed);
+    const int index = m_scriptSequence.sentPoints();
+    QVector<float> command;
+    quint8 speed = 0;
+    QByteArray packet;
+    if (home) {
+        packet = rwcontrol::buildPlatformToMiddle();
+    } else {
+        command = motionScriptCommand(index);
+        speed = m_scriptPoints[index].speed;
+        packet = rwcontrol::buildFollow6(0x20, command, speed);
+    }
     QString error;
     if (!m_udp.send(packet, m_scriptHost, m_scriptPort, &error)) {
         stopMotionScript(QString::fromUtf8("发送失败，脚本已停止：%1").arg(error));
@@ -159,11 +222,14 @@ void MainWindow::advanceMotionScript()
     }
     m_commandHost = home ? QHostAddress{} : m_scriptHost;
     m_commandPort = m_scriptPort;
-    const QString label = home ? QString::fromUtf8("脚本到中位 0x78") : QString::fromUtf8("脚本目标 %1/%2 0x20").arg(m_scriptSequence.sentPoints() + 1).arg(m_scriptPoints.size());
+    QString label = home ? QString::fromUtf8("脚本到中位 0x78") : QString::fromUtf8("脚本目标 %1/%2 0x20").arg(index + 1).arg(m_scriptPoints.size());
+    if (!home && !m_scriptCompensatedCommands.isEmpty()) {
+        label += QString::fromUtf8("（已补偿）");
+    }
     appendLog("TX", QString("%1 -> %2:%3  %4").arg(label, m_scriptHost.toString()).arg(m_scriptPort).arg(rwcontrol::toHex(packet)));
     insertCollectionSeparator(label);
     if (!home) {
-        m_targetState.captureFollow6(0x20, point.values, point.speed);
+        m_targetState.captureFollow6(0x20, command, speed);
         if (m_scriptCsv.isOpen()) {
             m_scriptLengthSums.fill(0.0);
             m_scriptSampleCount = 0;
@@ -200,9 +266,10 @@ bool MainWindow::saveScriptPoint()
         stopMotionScript(QString::fromUtf8("静态采样失败：正解未收敛，未写入当前点"));
         return false;
     }
-    const ScriptPoint& point = m_scriptPoints[m_scriptSequence.sentPoints() - 1];
+    const int index = m_scriptSequence.sentPoints() - 1;
+    const ScriptPoint& point = m_scriptPoints[index];
     QStringList fields{QString::number(m_scriptSequence.sentPoints())};
-    for (float value : point.values) fields << QString::number(value, 'g', 9);
+    for (float value : motionScriptCommand(index)) fields << QString::number(value, 'g', 9);
     fields << QString::number(point.speed);
     for (double value : lengths) fields << QString::number(value, 'f', 6);
     for (double value : {pose.x, pose.y, pose.z, qRadiansToDegrees(pose.roll), qRadiansToDegrees(pose.pitch), qRadiansToDegrees(pose.yaw)}) fields << QString::number(value, 'f', 6);
@@ -215,6 +282,10 @@ bool MainWindow::saveScriptPoint()
         fields << QString::number(qRadiansToDegrees(std::atan2(m_scriptImuSin[axis], m_scriptImuCos[axis])), 'f', 6);
     }
     fields << QString::number(m_scriptSampleCount);
+    if (!m_scriptCompensatedCommands.isEmpty()) {
+        // Preserve the original JSON precision for comparison with the float32 wire command.
+        for (int axis : {2, 3, 4, 5, 0, 1}) fields << QString::number(point.pose[axis], 'g', 17);
+    }
     const QByteArray row = (fields.join(QLatin1Char(',')) + QLatin1Char('\n')).toUtf8();
     if (m_scriptCsv.write(row) != row.size() || !m_scriptCsv.flush()) {
         stopMotionScript(QString::fromUtf8("静态采样文件写入失败：%1").arg(m_scriptCsv.errorString()));

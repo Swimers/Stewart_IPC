@@ -99,8 +99,11 @@ target_link_libraries(RWCONTROL_QtHost PRIVATE stewart_desktop)
 if(BUILD_TESTING)
     add_executable(AcquisitionTest tests_realtime/AcquisitionTest.cpp)
     target_link_libraries(AcquisitionTest PRIVATE stewart_desktop)
+    add_dependencies(AcquisitionTest RWCONTROL_QtHost)
     add_test(NAME AcquisitionTest COMMAND AcquisitionTest)
     set_tests_properties(AcquisitionTest PROPERTIES TIMEOUT 35)
+    add_test(NAME ScriptCompensationTest COMMAND AcquisitionTest --script-compensation)
+    set_tests_properties(ScriptCompensationTest PROPERTIES TIMEOUT 15)
     add_test(NAME ModelAndGeometrySelfTest COMMAND RWCONTROL_QtHost --selftest)
 endif()
 install(TARGETS RWCONTROL_QtHost RUNTIME DESTINATION .)
@@ -125,6 +128,9 @@ add_custom_command(TARGET RWCONTROL_QtHost POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
         "${CMAKE_CURRENT_SOURCE_DIR}/config/fnn/aqpso_sofnn_attitude_compensation_model.json"
         "$<TARGET_FILE_DIR:RWCONTROL_QtHost>/config/fnn/aqpso_sofnn_attitude_compensation_model.json"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_CURRENT_SOURCE_DIR}/config/fnn/script_static_attitude_compensation_model.json"
+        "$<TARGET_FILE_DIR:RWCONTROL_QtHost>/config/fnn/script_static_attitude_compensation_model.json"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
         "${CMAKE_CURRENT_SOURCE_DIR}/config/motion/motion_script_example.json"
         "${CMAKE_CURRENT_SOURCE_DIR}/config/motion/motion_script_roll_pitch_grid.json"

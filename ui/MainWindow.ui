@@ -110,6 +110,10 @@
          <item><widget class="QLabel" name="scriptIntervalLabel"><property name="text"><string>发送后等待（秒）</string></property></widget></item>
          <item><widget class="QDoubleSpinBox" name="scriptIntervalSpin"><property name="minimum"><double>0.100000000000000</double></property><property name="maximum"><double>86400.000000000000000</double></property><property name="value"><double>10.000000000000000</double></property></widget></item>
          <item><widget class="QCheckBox" name="scriptHomeCheck"><property name="text"><string>每点后到中位（0x78）</string></property></widget></item>
+         <item><widget class="QCheckBox" name="scriptCompensationCheck">
+          <property name="text"><string>叠加位姿补偿</string></property>
+          <property name="toolTip"><string>使用开始时在「位姿补偿」页加载的模型。此开关独立控制脚本目标点。</string></property>
+         </widget></item>
          <item><widget class="QPushButton" name="scriptStartButton"><property name="text"><string>开始</string></property></widget></item>
          <item><widget class="QPushButton" name="scriptStopButton"><property name="text"><string>停止脚本</string></property></widget></item>
         </layout></item>
@@ -120,7 +124,7 @@
          <item><widget class="QLabel" name="scriptImuLabel"><property name="text"><string>IMU 通道</string></property></widget></item>
          <item><widget class="QComboBox" name="scriptImuCombo"><item><property name="text"><string>不保存 IMU</string></property></item><item><property name="text"><string>IMU 1</string></property></item><item><property name="text"><string>IMU 2</string></property></item><item><property name="text"><string>IMU 3</string></property></item><item><property name="text"><string>IMU 4</string></property></item></widget></item>
         </layout></item>
-        <item><widget class="QLabel" name="scriptStatusLabel"><property name="text"><string>请加载 JSON 脚本；等待时间不代表已到位。</string></property></widget></item>
+        <item><widget class="QLabel" name="scriptStatusLabel"><property name="text"><string>请加载 JSON 脚本；等待时间不代表已到位。</string></property><property name="wordWrap"><bool>true</bool></property></widget></item>
         <item><widget class="QPlainTextEdit" name="scriptPreview"><property name="readOnly"><bool>true</bool></property></widget></item>
        </layout>
       </widget>
