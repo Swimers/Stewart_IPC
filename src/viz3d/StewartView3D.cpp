@@ -3,8 +3,8 @@
 
 #include <Qt3DCore/QEntity>
 #include <Qt3DCore/QTransform>
+#include <Qt3DExtras/QAbstractCameraController>
 #include <Qt3DExtras/QForwardRenderer>
-#include <Qt3DExtras/QOrbitCameraController>
 #include <Qt3DExtras/Qt3DWindow>
 #include <Qt3DExtras/QPlaneMesh>
 #include <Qt3DExtras/QPhongMaterial>
@@ -15,7 +15,63 @@
 #include <QColor>
 #include <QVBoxLayout>
 
+#include <algorithm>
+
 namespace stewart {
+namespace {
+
+class StewartCameraController final : public Qt3DExtras::QAbstractCameraController {
+public:
+    explicit StewartCameraController(Qt3DCore::QEntity* parent)
+        : QAbstractCameraController(parent)
+    {
+    }
+
+private:
+    void moveCamera(const InputState& input, float dt) override
+    {
+        auto* view = camera();
+        if (!view) {
+            return;
+        }
+
+        const float linearStep = linearSpeed() * dt;
+        const float angularStep = lookSpeed() * dt;
+        const QVector3D worldUp(0, 1, 0);
+        const auto dolly = [view](float distance) {
+            constexpr float minDistance = 2.0f;
+            const float room = std::max(0.0f, view->viewVector().length() - minDistance);
+            view->translate({0, 0, std::min(distance, room)},
+                            Qt3DRender::QCamera::DontTranslateViewCenter);
+        };
+
+        if (input.leftMouseButtonActive && input.rightMouseButtonActive) {
+            dolly(input.ryAxisValue);
+        } else if (input.rightMouseButtonActive) {
+            // Camera translation moves the model in the opposite screen direction.
+            const float x = std::clamp(input.txAxisValue - input.rxAxisValue, -1.0f, 1.0f);
+            const float y = std::clamp(input.tyAxisValue - input.ryAxisValue, -1.0f, 1.0f);
+            view->translate({x * linearStep, y * linearStep, 0});
+        } else {
+            if (input.leftMouseButtonActive) {
+                view->panAboutViewCenter(-input.rxAxisValue * angularStep, worldUp);
+                view->tiltAboutViewCenter(-input.ryAxisValue * angularStep);
+            }
+
+            if (input.altKeyActive) {
+                view->panAboutViewCenter(input.txAxisValue * angularStep, worldUp);
+                view->tiltAboutViewCenter(input.tyAxisValue * angularStep);
+            } else if (input.shiftKeyActive) {
+                dolly(input.tzAxisValue * linearStep);
+            } else {
+                view->translate(QVector3D(input.txAxisValue, input.tyAxisValue, input.tzAxisValue)
+                                * linearStep);
+            }
+        }
+    }
+};
+
+} // namespace
 
 StewartView3D::StewartView3D(QWidget* parent)
     : QWidget(parent)
@@ -82,10 +138,10 @@ void StewartView3D::buildScene()
     connect(m_window, &QWindow::heightChanged, this, updateAspect);
     updateAspect();
 
-    m_camController = new Qt3DExtras::QOrbitCameraController(m_root);
-    m_camController->setLinearSpeed(800.0f);
-    m_camController->setLookSpeed(220.0f);
-    m_camController->setCamera(m_window->camera());
+    auto* controller = new StewartCameraController(m_root);
+    controller->setLinearSpeed(800.0f);
+    controller->setLookSpeed(220.0f);
+    controller->setCamera(m_window->camera());
 
     m_scene = std::make_unique<StewartScene>(m_root);
     const auto updateLabels = [this]() {

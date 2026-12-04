@@ -13,7 +13,6 @@ class QEntity;
 }
 namespace Qt3DExtras {
 class Qt3DWindow;
-class QOrbitCameraController;
 }
 
 namespace stewart {
@@ -45,7 +44,6 @@ private:
     Qt3DExtras::Qt3DWindow*             m_window = nullptr;
     QWidget*                            m_container = nullptr;
     Qt3DCore::QEntity*                  m_root = nullptr;
-    Qt3DExtras::QOrbitCameraController* m_camController = nullptr;
     std::unique_ptr<StewartScene>       m_scene;
 };
 
