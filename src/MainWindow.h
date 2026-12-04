@@ -59,6 +59,7 @@ private:
     };
 
     void setupConnections();
+    void setupWorkspace();
     void setupImuUi();
     void setupLegTable();
     void setupCompensationUi();
@@ -69,7 +70,6 @@ private:
     bool targetEndpoint(QHostAddress* host, quint16* port);
     int platformForSender(const QHostAddress& sender, quint16 senderPort) const;
     QString platformName(int platform) const;
-    void chooseCsvPath(int platform);
     void updateCollectStatus(int platform, const QString& text);
     void insertCollectionSeparator(const QString& label);
     bool sendPacket(const QByteArray& packet, const QString& label, bool tracksTrajectory = false);
@@ -114,7 +114,6 @@ private:
     void updateLegTable(int platform, const rwcontrol::Feedback& feedback,
                         const QVector<double>& increments, const QVector<double>& absoluteLengths);
     LegLengthParameters currentLegParameters() const;
-    QString defaultCsvPath(int platform) const;
     quint8 currentCommandFromCombo(const QString& text) const;
     bool shouldUpdatePeriodicUi(int platform);
 

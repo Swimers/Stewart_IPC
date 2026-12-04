@@ -14,11 +14,15 @@
 
 #include <QColor>
 #include <QVBoxLayout>
+#include <QtMath>
 
 #include <algorithm>
+#include <cmath>
 
 namespace stewart {
 namespace {
+
+constexpr float kCameraFieldOfView = 43.0f;
 
 class StewartCameraController final : public Qt3DExtras::QAbstractCameraController {
 public:
@@ -131,7 +135,13 @@ void StewartView3D::buildScene()
     positionCamera();
     const auto updateAspect = [this]() {
         if (m_window->width() > 0 && m_window->height() > 0) {
-            m_window->camera()->setAspectRatio(float(m_window->width()) / m_window->height());
+            const float aspect = float(m_window->width()) / m_window->height();
+            auto* camera = m_window->camera();
+            camera->setAspectRatio(aspect);
+            // Keep at least the square view's horizontal angle in a narrow dock.
+            const float halfAngle = qDegreesToRadians(kCameraFieldOfView * 0.5f);
+            camera->setFieldOfView(qRadiansToDegrees(
+                2.0f * std::atan(std::tan(halfAngle) / std::min(aspect, 1.0f))));
         }
     };
     connect(m_window, &QWindow::widthChanged, this, updateAspect);
@@ -179,7 +189,7 @@ void StewartView3D::positionCamera()
     auto* cam = m_window->camera();
     const float radius = StewartScene::assemblyRadiusMm;
     const float height = StewartGeometry::homeHeightMm;
-    cam->lens()->setPerspectiveProjection(43.0f, 16.0f / 9.0f, 10.0f, 9000.0f);
+    cam->lens()->setPerspectiveProjection(kCameraFieldOfView, 16.0f / 9.0f, 10.0f, 9000.0f);
     cam->setPosition(QVector3D(1.55f * radius, height + radius, 2.32f * radius));
     cam->setUpVector(QVector3D(0.0f, 1.0f, 0.0f));
     cam->setViewCenter(QVector3D(0.0f, height * 0.38f, 0.0f));

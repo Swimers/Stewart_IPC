@@ -13,6 +13,7 @@
 #include <QComboBox>
 #include <QCheckBox>
 #include <QDateTime>
+#include <QDesktopServices>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QDir>
@@ -34,6 +35,7 @@
 #include <QSpinBox>
 #include <QStringList>
 #include <QTableWidget>
+#include <QUrl>
 #include <QVBoxLayout>
 #include <QtMath>
 
@@ -47,21 +49,6 @@ constexpr int kImuUiIntervalMs = 50;
 constexpr int kEncoderZeroWindowMs = 2000;
 constexpr int kAnoDtDefaultBaud = 500000;
 constexpr int kHwt6033DefaultBaud = 2000000;
-
-bool sameCsvPath(const QString& first, const QString& second)
-{
-    if (first.isEmpty() || second.isEmpty()) return false;
-    const auto normalized = [](const QString& path) {
-        const QFileInfo info(path);
-        const QString canonical = info.canonicalFilePath();
-        return canonical.isEmpty() ? QDir::cleanPath(info.absoluteFilePath()) : canonical;
-    };
-#ifdef Q_OS_WIN
-    return normalized(first).compare(normalized(second), Qt::CaseInsensitive) == 0;
-#else
-    return normalized(first) == normalized(second);
-#endif
-}
 
 QString imuProtocolName(imu::ImuProtocol protocol)
 {
@@ -107,6 +94,7 @@ MainWindow::MainWindow(QWidget* parent)
     , ui(new Ui::MainWindow)
 {
     ui->setupUi(this);
+    setupWorkspace();
     ui->realtimePanel->setView(ui->stewartView3D);
     ui->logText->setMaximumBlockCount(2000);
     m_periodicUiClock.start();
@@ -381,18 +369,26 @@ void MainWindow::setupConnections()
             ui->realtimePanel, &stewart::RealtimePanel::setTarget);
     connect(ui->bindButton, &QPushButton::clicked, this, &MainWindow::bindUdp);
     connect(ui->closeButton, &QPushButton::clicked, this, &MainWindow::closeUdp);
-    connect(ui->browseLowerCsvButton, &QPushButton::clicked, this, [this]() { chooseCsvPath(LowerPlatform); });
-    connect(ui->browseUpperCsvButton, &QPushButton::clicked, this, [this]() { chooseCsvPath(UpperPlatform); });
+    const auto connectOutputFolder = [this](QPushButton* button, AppPaths::Recording kind) {
+        const QDir directory = AppPaths::recordingDirectory(kind);
+        button->setToolTip(QDir::toNativeSeparators(directory.absolutePath()));
+        connect(button, &QPushButton::clicked, this, [this, directory]() {
+            QString error;
+            if (!AppPaths::ensureRecordingDirectory(directory, &error)
+                || !QDesktopServices::openUrl(QUrl::fromLocalFile(directory.absolutePath()))) {
+                QMessageBox::warning(this, QString::fromUtf8("打开采集目录失败"),
+                    error.isEmpty() ? directory.absolutePath() : error);
+            }
+        });
+    };
+    connectOutputFolder(ui->browseLowerCsvButton, AppPaths::Recording::LowerLeg);
+    connectOutputFolder(ui->browseUpperCsvButton, AppPaths::Recording::UpperLeg);
+    connectOutputFolder(ui->lowerFkBrowseButton, AppPaths::Recording::LowerPose);
+    connectOutputFolder(ui->scriptOutputButton, AppPaths::Recording::ScriptStatic);
     connect(ui->startCollectButton, &QPushButton::clicked, this, &MainWindow::startCollect);
     connect(ui->stopCollectButton, &QPushButton::clicked, this, &MainWindow::stopCollect);
     connect(ui->lowerFkEnabledCheckBox, &QCheckBox::toggled, this, &MainWindow::setLowerFkEnabled);
     connect(ui->lowerFkGeometryButton, &QPushButton::clicked, this, &MainWindow::editLowerFkGeometry);
-    connect(ui->lowerFkBrowseButton, &QPushButton::clicked, this, [this]() {
-        const QString path = QFileDialog::getSaveFileName(
-            this, QString::fromUtf8("选择下平台正解 CSV"), ui->lowerFkCsvPathLineEdit->text(),
-            QStringLiteral("CSV (*.csv)"));
-        if (!path.isEmpty()) ui->lowerFkCsvPathLineEdit->setText(path);
-    });
     connect(ui->clearLogButton, &QPushButton::clicked, ui->logText, &QPlainTextEdit::clear);
     m_lowerEncoderZeroTimer.setSingleShot(true);
     m_lowerEncoderZeroTimer.setTimerType(Qt::PreciseTimer);
@@ -1086,17 +1082,6 @@ int MainWindow::platformForSender(const QHostAddress& sender, quint16 senderPort
     return -1;
 }
 
-void MainWindow::chooseCsvPath(int platform)
-{
-    const QString path = QFileDialog::getSaveFileName(this,
-                                                       QString::fromUtf8("选择%1腿长采集 CSV").arg(platformName(platform)),
-                                                       defaultCsvPath(platform),
-                                                       "CSV 文件 (*.csv);;所有文件 (*.*)");
-    if (!path.isEmpty()) {
-        (platform == LowerPlatform ? ui->lowerCsvPathLineEdit : ui->upperCsvPathLineEdit)->setText(path);
-    }
-}
-
 void MainWindow::updateCollectStatus(int platform, const QString& text)
 {
     (platform == LowerPlatform ? ui->lowerCollectStatusLabel : ui->upperCollectStatusLabel)
@@ -1145,17 +1130,16 @@ void MainWindow::startCollect()
         return;
     }
 
-    const QString lowerPath = ui->lowerCsvPathLineEdit->text().trimmed();
-    const QString upperPath = ui->upperCsvPathLineEdit->text().trimmed();
-    if (m_lowerFkCsv.active()
-        && ((enabled[LowerPlatform] && sameCsvPath(lowerPath, m_lowerFkCsv.fileName()))
-            || (enabled[UpperPlatform] && sameCsvPath(upperPath, m_lowerFkCsv.fileName())))) {
-        QMessageBox::warning(this, "CSV 路径重复", "腿长 CSV 不能使用正在写入的正解 CSV 路径。");
-        return;
-    }
-    if (enabled[LowerPlatform] && enabled[UpperPlatform] && sameCsvPath(lowerPath, upperPath)) {
-        QMessageBox::warning(this, "CSV 路径重复", "上下平台必须使用不同的 CSV 文件。");
-        return;
+    std::array<QString, kPlatformCount> paths;
+    for (int platform = 0; platform < kPlatformCount; ++platform) {
+        if (!enabled[platform]) continue;
+        const auto* fileNameEdit = platform == LowerPlatform ? ui->lowerCsvPathLineEdit : ui->upperCsvPathLineEdit;
+        const auto kind = platform == LowerPlatform ? AppPaths::Recording::LowerLeg : AppPaths::Recording::UpperLeg;
+        paths[platform] = AppPaths::recordingPath(kind, fileNameEdit->text(), &error);
+        if (paths[platform].isEmpty()) {
+            QMessageBox::warning(this, QString::fromUtf8("CSV 路径错误"), error);
+            return;
+        }
     }
 
     for (int platform = 0; platform < kPlatformCount; ++platform) {
@@ -1169,12 +1153,7 @@ void MainWindow::startCollect()
         if (!enabled[platform]) {
             continue;
         }
-        auto* pathEdit = platform == LowerPlatform ? ui->lowerCsvPathLineEdit : ui->upperCsvPathLineEdit;
-        QString path = pathEdit->text().trimmed();
-        if (path.isEmpty()) {
-            path = defaultCsvPath(platform);
-            pathEdit->setText(path);
-        }
+        const QString& path = paths[platform];
         if (!m_recorders[platform].start(path, platform == LowerPlatform, &error)) {
             for (CsvRecorder& recorder : m_recorders) {
                 recorder.stop();
@@ -1474,38 +1453,31 @@ void MainWindow::setLowerFkEnabled(bool enabled)
         ui->realtimePanel->setSampleEnabled(false);
         ui->lowerFkGeometryButton->setEnabled(true);
         ui->lowerFkCsvPathLineEdit->setEnabled(true);
-        ui->lowerFkBrowseButton->setEnabled(true);
         showLowerFkStatus(QString::fromUtf8("正解未启用"));
         return;
     }
 
-    QString path = ui->lowerFkCsvPathLineEdit->text().trimmed();
-    if (path.isEmpty()) {
-        path = AppPaths::recording(
-            QStringLiteral("pose_lower_%1.csv").arg(QDateTime::currentDateTime().toString("yyyyMMdd_HHmmss_zzz")));
-    }
     const auto reject = [this](const QString& reason) {
         ui->lowerFkEnabledCheckBox->setChecked(false);
         showLowerFkStatus(reason);
         appendLog("ERR", reason);
     };
-    if (sameCsvPath(path, ui->lowerCsvPathLineEdit->text().trimmed())
-        || sameCsvPath(path, ui->upperCsvPathLineEdit->text().trimmed())) {
-        reject(QString::fromUtf8("正解 CSV 必须使用独立文件路径"));
+    QString error;
+    const QString path = AppPaths::recordingPath(AppPaths::Recording::LowerPose, ui->lowerFkCsvPathLineEdit->text(), &error);
+    if (path.isEmpty()) {
+        reject(error);
         return;
     }
 
     const QByteArray header("timestamp,x_mm,y_mm,z_mm,z_relative_mm,roll_deg,pitch_deg,yaw_deg,"
                             "converged,iterations,residual_norm_mm\n");
-    QString error;
-    if (!m_lowerFkCsv.start(QFileInfo(path).absoluteFilePath(), QIODevice::WriteOnly | QIODevice::Text | QIODevice::NewOnly, header, &error)) {
-        reject(QString::fromUtf8("无法创建正解 CSV（请选择新文件） %1").arg(error));
+    if (!m_lowerFkCsv.start(path, QIODevice::WriteOnly | QIODevice::Text | QIODevice::NewOnly, header, &error)) {
+        reject(QString::fromUtf8("无法创建正解 CSV %1").arg(error));
         return;
     }
     resetPoseSession();
     ui->lowerFkGeometryButton->setEnabled(false);
     ui->lowerFkCsvPathLineEdit->setEnabled(false);
-    ui->lowerFkBrowseButton->setEnabled(false);
     ui->lowerFkStatusLabel->setToolTip(m_lowerFkCsv.fileName());
     ui->realtimePanel->setSampleEnabled(true);
     showLowerFkStatus(m_encoderZero.home().isEmpty()
@@ -1717,14 +1689,6 @@ LegLengthParameters MainWindow::currentLegParameters() const
     parameters.lowerScale = ui->lowerLegScaleSpinBox->value();
     parameters.lowerDirection = ui->lowerLegDirectionCombo->currentIndex() == 0 ? 1 : -1;
     return parameters;
-}
-
-QString MainWindow::defaultCsvPath(int platform) const
-{
-    const QString fileName = QString("leg_length_%1_%2.csv")
-                                 .arg(platform == LowerPlatform ? QStringLiteral("lower") : QStringLiteral("upper"))
-                                 .arg(QDateTime::currentDateTime().toString("yyyyMMdd_HHmmss"));
-    return AppPaths::recording(fileName);
 }
 
 quint8 MainWindow::currentCommandFromCombo(const QString& text) const

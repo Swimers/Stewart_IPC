@@ -1,4 +1,5 @@
 #include "MainWindow.h"
+#include "AppPaths.h"
 #include "ui_MainWindow.h"
 #include <QCoreApplication>
 #include <QDir>
@@ -124,8 +125,12 @@ void MainWindow::startMotionScript()
             QMessageBox::warning(this, QString::fromUtf8("窗口错误"), QString::fromUtf8("均值窗口不能大于目标等待时间。"));
             return;
         }
-        const QString path = QFileDialog::getSaveFileName(this, QString::fromUtf8("保存脚本静态点"), QStringLiteral("script_static.csv"), QStringLiteral("CSV (*.csv)"));
-        if (path.isEmpty()) return;
+        const QString path = AppPaths::recordingPath(
+            AppPaths::Recording::ScriptStatic, ui->scriptCsvNameEdit->text(), &error);
+        if (path.isEmpty()) {
+            QMessageBox::warning(this, QString::fromUtf8("CSV 路径错误"), error);
+            return;
+        }
         m_scriptCsv.setFileName(path);
         if (!m_scriptCsv.open(QIODevice::WriteOnly | QIODevice::NewOnly)) {
             QMessageBox::warning(this, QString::fromUtf8("无法创建文件"), m_scriptCsv.errorString());
@@ -146,6 +151,7 @@ void MainWindow::startMotionScript()
         m_scriptFk->setMaxIterations(60);
         m_scriptWindowMs = qRound(ui->scriptWindowSpin->value() * 1000.0);
         m_scriptImuProtocol = imu::ImuProtocol::Auto;
+        appendLog("SYS", QString::fromUtf8("脚本静态点保存至 %1").arg(QDir::toNativeSeparators(path)));
     } else {
         m_scriptImuChannel = -1;
     }
@@ -161,6 +167,7 @@ void MainWindow::startMotionScript()
     ui->scriptHomeCheck->setEnabled(false);
     ui->scriptCompensationCheck->setEnabled(false);
     ui->scriptSaveCheck->setEnabled(false);
+    ui->scriptCsvNameEdit->setEnabled(false);
     ui->scriptWindowSpin->setEnabled(false);
     ui->scriptImuCombo->setEnabled(false);
     advanceMotionScript();
@@ -181,6 +188,7 @@ void MainWindow::stopMotionScript(const QString& reason)
     ui->scriptHomeCheck->setEnabled(true);
     ui->scriptCompensationCheck->setEnabled(true);
     ui->scriptSaveCheck->setEnabled(true);
+    ui->scriptCsvNameEdit->setEnabled(true);
     ui->scriptWindowSpin->setEnabled(true);
     ui->scriptImuCombo->setEnabled(true);
     ui->scriptStatusLabel->setText(reason);

@@ -46,6 +46,7 @@ endif()
 find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Widgets Network SerialPort Charts
     3DCore 3DRender 3DInput 3DExtras)
 add_library(stewart_desktop STATIC
+    src/MainWindowWorkspace.cpp
     src/MainWindowMotionScript.cpp
     src/MainWindow.cpp
     src/MainWindow.h

@@ -124,6 +124,13 @@
          <item><widget class="QLabel" name="scriptImuLabel"><property name="text"><string>IMU 通道</string></property></widget></item>
          <item><widget class="QComboBox" name="scriptImuCombo"><item><property name="text"><string>不保存 IMU</string></property></item><item><property name="text"><string>IMU 1</string></property></item><item><property name="text"><string>IMU 2</string></property></item><item><property name="text"><string>IMU 3</string></property></item><item><property name="text"><string>IMU 4</string></property></item></widget></item>
         </layout></item>
+        <item>
+         <layout class="QHBoxLayout" name="scriptOutputLayout">
+          <item><widget class="QLabel" name="scriptCsvNameLabel"><property name="text"><string>静态点 CSV</string></property></widget></item>
+          <item><widget class="QLineEdit" name="scriptCsvNameEdit"><property name="placeholderText"><string>文件名（留空自动生成）</string></property></widget></item>
+          <item><widget class="QPushButton" name="scriptOutputButton"><property name="text"><string>打开保存目录</string></property></widget></item>
+         </layout>
+        </item>
         <item><widget class="QLabel" name="scriptStatusLabel"><property name="text"><string>请加载 JSON 脚本；等待时间不代表已到位。</string></property><property name="wordWrap"><bool>true</bool></property></widget></item>
         <item><widget class="QPlainTextEdit" name="scriptPreview"><property name="readOnly"><bool>true</bool></property></widget></item>
        </layout>
@@ -1893,14 +1900,14 @@
            <item row="1" column="1">
             <widget class="QLineEdit" name="lowerFkCsvPathLineEdit">
              <property name="placeholderText">
-              <string>留空自动新建 pose_lower_*.csv</string>
+              <string>文件名（留空自动生成）</string>
              </property>
             </widget>
            </item>
            <item row="1" column="2">
             <widget class="QPushButton" name="lowerFkBrowseButton">
              <property name="text">
-              <string>选择新文件</string>
+              <string>打开保存目录</string>
              </property>
             </widget>
            </item>
@@ -1986,14 +1993,14 @@
              <item row="0" column="5">
               <widget class="QLineEdit" name="lowerCsvPathLineEdit">
                <property name="placeholderText">
-                <string>下平台 CSV（留空自动生成）</string>
+                <string>下平台 CSV 文件名（留空自动生成）</string>
                </property>
               </widget>
              </item>
              <item row="0" column="6">
               <widget class="QPushButton" name="browseLowerCsvButton">
                <property name="text">
-                <string>选择</string>
+                <string>打开保存目录</string>
                </property>
               </widget>
              </item>
@@ -2041,14 +2048,14 @@
              <item row="1" column="5">
               <widget class="QLineEdit" name="upperCsvPathLineEdit">
                <property name="placeholderText">
-                <string>上平台 CSV（留空自动生成）</string>
+                <string>上平台 CSV 文件名（留空自动生成）</string>
                </property>
               </widget>
              </item>
              <item row="1" column="6">
               <widget class="QPushButton" name="browseUpperCsvButton">
                <property name="text">
-                <string>选择</string>
+                <string>打开保存目录</string>
                </property>
               </widget>
              </item>

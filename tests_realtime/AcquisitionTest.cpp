@@ -4,6 +4,7 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QDir>
+#include <QDockWidget>
 #include <QDoubleSpinBox>
 #include <QEventLoop>
 #include <QFile>
@@ -17,6 +18,7 @@
 #include <QTemporaryDir>
 #include <QTimer>
 #include <QUdpSocket>
+#include <QUuid>
 #include <QtEndian>
 #include <algorithm>
 #include <cstdio>
@@ -150,12 +152,20 @@ int main(int argc, char** argv)
         return 0;
     }
     const int count = argc > 1 ? std::max(1, QByteArray(argv[1]).toInt()) : 100;
-    QTemporaryDir output;
-    require(output.isValid(), "temp directory");
+    const QDir output(QDir(QCoreApplication::applicationDirPath()).filePath("output"));
+    const QString fileName = QStringLiteral("acquisition_test_%1.csv").arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
+    const QString lowerPath = output.filePath("leg_length_lower/" + fileName);
+    const QString upperPath = output.filePath("leg_length_upper/" + fileName);
+    const QString posePath = output.filePath("pose_lower/" + fileName);
     MainWindow window;
     window.setAttribute(Qt::WA_DontShowOnScreen);
-    auto* tabs = window.findChild<QTabWidget*>("tabWidget");
-    tabs->setCurrentWidget(window.findChild<QWidget*>("chartsTab"));
+    // This acquisition test needs the charts, but no native 3D surface.
+    auto* scene = window.findChild<QDockWidget*>("viz3dTabDock");
+    auto* charts = window.findChild<QDockWidget*>("chartsTabDock");
+    require(scene && charts, "workspace docks");
+    scene->hide();
+    charts->show();
+    charts->raise();
     auto* chartTabs = window.findChild<stewart::ChartPanel*>()->findChild<QTabWidget*>();
     window.show();
     QUdpSocket lower, upper, unknown, local;
@@ -174,9 +184,9 @@ int main(int argc, char** argv)
     edit("upperPlatformIpLineEdit", "127.0.0.1");
     check("lowerPlatformEnabledCheckBox");
     check("upperPlatformEnabledCheckBox");
-    edit("lowerCsvPathLineEdit", output.filePath("lower.csv"));
-    edit("upperCsvPathLineEdit", output.filePath("upper.csv"));
-    edit("lowerFkCsvPathLineEdit", output.filePath("pose.csv"));
+    edit("lowerCsvPathLineEdit", fileName);
+    edit("upperCsvPathLineEdit", fileName);
+    edit("lowerFkCsvPathLineEdit", fileName);
     button("bindButton");
     button("lowerEncoderZeroButton");
     auto send = [&](QUdpSocket& socket, const QByteArray& bytes) {
@@ -226,9 +236,9 @@ int main(int argc, char** argv)
         for (auto* line : series)
             require(static_cast<QLineSeries*>(line)->count() > 0, "chart series received samples");
     }
-    verifyCsv(output.filePath("lower.csv"), count, true);
-    verifyCsv(output.filePath("upper.csv"), count, false);
-    QFile pose(output.filePath("pose.csv"));
+    verifyCsv(lowerPath, count, true);
+    verifyCsv(upperPath, count, false);
+    QFile pose(posePath);
     require(pose.open(QIODevice::ReadOnly), "open pose");
     pose.readLine();
     for (int i = 0; i < count; ++i) {
@@ -236,6 +246,10 @@ int main(int argc, char** argv)
         require(row.size() == 11 && row[8] == "1" && std::abs(row[3].toDouble()-695) < 1e-4, "pose rows");
     }
     require(pose.atEnd(), "extra pose rows");
+    pose.close();
+    for (const QString& path : {lowerPath, upperPath, posePath}) {
+        require(QFile::remove(path), "remove generated test CSV");
+    }
     std::sort(intervals.begin(), intervals.end());
     const auto result = QString("samples/platform=%1 pose=%1 elapsed_ms=%2 timer_interval_p99_ms=%3")
         .arg(count).arg(previous).arg(intervals[(count-1)*99/100]).toUtf8();

@@ -1,0 +1,3 @@
+python tools/pose_compensation_training/train.py --input "build/Release/output/script_static/Test2.csv" --output "build/Release/config/fnn/test2_attitude_compensation_model.json"
+
+& "$env:LOCALAPPDATA\Python\bin\python.exe" -u tools/pose_compensation_training/train.py --input "build/Release/output/script_static/Test2.csv" --output "build/Release/config/fnn/test2_attitude_compensation_model.json"

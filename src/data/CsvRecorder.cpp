@@ -153,7 +153,7 @@ bool CsvRecorder::start(const QString& filePath, bool includeAbsoluteLengths, QS
     }
     m_includeAbsoluteLengths = includeAbsoluteLengths;
     m_sampleCount = 0;
-    return m_writer.start(filePath, QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text,
+    return m_writer.start(filePath, QIODevice::WriteOnly | QIODevice::NewOnly | QIODevice::Text,
                           QByteArray::fromHex("efbbbf") + csvLine(headers).toUtf8(), error);
 }
 

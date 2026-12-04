@@ -1,8 +1,10 @@
+#include "AppPaths.h"
 #include "data/CsvWriter.h"
 #include "data/EncoderZero.h"
 #include "data/ScriptSequence.h"
 #include <QCoreApplication>
 #include <QTemporaryDir>
+#include <QUuid>
 #include <future>
 
 int main(int argc, char** argv)
@@ -62,5 +64,28 @@ int main(int argc, char** argv)
     if (writer.start(path, QIODevice::WriteOnly | QIODevice::NewOnly, "overwritten", &error) || error.isEmpty()) return 13;
     if (!writer.start(files.filePath("next.csv"), QIODevice::WriteOnly | QIODevice::NewOnly, "seq\n", &error)) return 14;
     writer.stop();
+
+    using Recording = AppPaths::Recording;
+    const QDir output(QDir(QCoreApplication::applicationDirPath()).filePath("output"));
+    const QString name = QStringLiteral("recording_test_%1").arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
+    const std::pair<Recording, QString> categories[] = {
+        {Recording::LowerLeg, "leg_length_lower"},
+        {Recording::UpperLeg, "leg_length_upper"},
+        {Recording::LowerPose, "pose_lower"},
+        {Recording::ScriptStatic, "script_static"},
+    };
+    for (const auto& category : categories) {
+        const QString directory = output.filePath(category.second);
+        const QString autoPath = AppPaths::recordingPath(category.first, {}, &error);
+        if (!autoPath.startsWith(directory + '/' + category.second + '_') || !autoPath.endsWith(".csv")) return 15;
+        const QString named = AppPaths::recordingPath(category.first, name, &error);
+        if (named != directory + '/' + name + ".csv") return 16;
+        if (!writer.start(named, QIODevice::WriteOnly | QIODevice::NewOnly, "seq\n", &error)) return 17;
+        writer.stop();
+        const bool duplicateRejected = AppPaths::recordingPath(category.first, name, &error).isEmpty();
+        if (!QFile::remove(named) || !duplicateRejected) return 18;
+    }
+    if (!AppPaths::recordingPath(Recording::ScriptStatic, "../outside.csv", &error).isEmpty()
+        || !AppPaths::recordingPath(Recording::ScriptStatic, "C:\\outside.csv", &error).isEmpty()) return 19;
     return 0;
 }
