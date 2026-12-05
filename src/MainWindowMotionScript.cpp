@@ -82,7 +82,7 @@ void MainWindow::loadMotionScript()
     ui->scriptPathEdit->setText(path);
     ui->scriptPreview->setPlainText(QString::fromUtf8(raw));
     ui->scriptStatusLabel->setText(repeatabilityRun
-        ? QString::fromUtf8("重复定位：每轮 %1 点，共 %2 轮；启动及每点后归中").arg(points.size()).arg(rounds)
+        ? QString::fromUtf8("重复定位：每轮 %1 点，共 %2 轮；启动及每点后回零位").arg(points.size()).arg(rounds)
         : QString::fromUtf8("已加载 %1 个点").arg(points.size()));
 }
 
@@ -241,24 +241,18 @@ void MainWindow::advanceMotionScript()
     const bool home = m_scriptSequence.next() == ScriptSequence::Next::Home;
     const int sent = m_scriptSequence.sentPoints();
     const int index = sent % m_scriptPoints.size();
-    QVector<float> command;
-    quint8 speed = 0;
-    QByteArray packet;
-    if (home) {
-        packet = rwcontrol::buildPlatformToMiddle();
-    } else {
-        command = motionScriptCommand(index);
-        speed = m_scriptPoints[index].speed;
-        packet = rwcontrol::buildFollow6(0x20, command, speed);
-    }
+    constexpr quint8 kZeroPoseSpeed = 1;
+    const QVector<float> command = home ? QVector<float>(6, 0.0F) : motionScriptCommand(index);
+    const quint8 speed = home ? kZeroPoseSpeed : m_scriptPoints[index].speed;
+    const QByteArray packet = rwcontrol::buildFollow6(0x20, command, speed);
     QString error;
     if (!m_udp.send(packet, m_scriptHost, m_scriptPort, &error)) {
         stopMotionScript(QString::fromUtf8("发送失败，脚本已停止：%1").arg(error));
         return;
     }
-    m_commandHost = home ? QHostAddress{} : m_scriptHost;
+    m_commandHost = m_scriptHost;
     m_commandPort = m_scriptPort;
-    QString label = home ? QString::fromUtf8("脚本到中位 0x78")
+    QString label = home ? QString::fromUtf8("脚本回零位 0x20")
         : QString::fromUtf8("脚本目标 %1/%2 0x20").arg(sent + 1).arg(m_scriptPoints.size() * m_scriptRounds);
     if (!home && m_scriptRounds > 1) {
         label += QString::fromUtf8(" · 第 %1 轮第 %2 点").arg(sent / m_scriptPoints.size() + 1).arg(index + 1);
@@ -268,20 +262,18 @@ void MainWindow::advanceMotionScript()
     }
     appendLog("TX", QString("%1 -> %2:%3  %4").arg(label, m_scriptHost.toString()).arg(m_scriptPort).arg(rwcontrol::toHex(packet)));
     insertCollectionSeparator(label);
-    if (!home) {
-        m_targetState.captureFollow6(0x20, command, speed);
-        if (m_scriptCsv.isOpen()) {
-            m_scriptLengthSums.fill(0.0);
-            m_scriptSampleCount = 0;
-            m_scriptLastSampleMs = -1;
-            m_scriptImuSamples = 0;
-            m_scriptImuLastMs = -1;
-            m_scriptImuSin.fill(0.0);
-            m_scriptImuCos.fill(0.0);
-            if (m_scriptImuChannel >= 0) m_scriptImuLastFrameCount = m_imus[m_scriptImuChannel]->latest().angleFrameCount;
-            m_scriptSampling = true;
-            m_scriptPointClock.restart();
-        }
+    m_targetState.captureFollow6(0x20, command, speed);
+    if (!home && m_scriptCsv.isOpen()) {
+        m_scriptLengthSums.fill(0.0);
+        m_scriptSampleCount = 0;
+        m_scriptLastSampleMs = -1;
+        m_scriptImuSamples = 0;
+        m_scriptImuLastMs = -1;
+        m_scriptImuSin.fill(0.0);
+        m_scriptImuCos.fill(0.0);
+        if (m_scriptImuChannel >= 0) m_scriptImuLastFrameCount = m_imus[m_scriptImuChannel]->latest().angleFrameCount;
+        m_scriptSampling = true;
+        m_scriptPointClock.restart();
     }
     m_scriptSequence.sent();
     ui->scriptStatusLabel->setText(label + QString::fromUtf8("；等待计时中"));

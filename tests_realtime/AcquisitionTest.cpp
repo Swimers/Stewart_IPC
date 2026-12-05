@@ -133,8 +133,10 @@ void verifyScriptCompensation()
     require(!compensate->isEnabled() && nextPacket() == expected, "compensated reference packet");
     modelPath->setText(files.filePath("missing-model.json"));
     loadModel->click();
-    require(nextPacket() == rwcontrol::buildPlatformToMiddle(), "return to middle packet");
+    const auto zeroPose = rwcontrol::buildFollow6(0x20, {0, 0, 0, 0, 0, 0}, 1);
+    require(nextPacket() == zeroPose, "return to zero pose packet bypasses compensation");
     require(nextPacket() == expected, "running script retains its prepared commands");
+    require(nextPacket() == zeroPose, "last point returns to zero pose");
     stop->click();
     start->click();
     require(start->isEnabled() && status->text().contains(QString::fromUtf8("加载有效模型"))

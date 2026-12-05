@@ -109,7 +109,7 @@
         <item><layout class="QHBoxLayout" name="scriptSettingsLayout">
          <item><widget class="QLabel" name="scriptIntervalLabel"><property name="text"><string>发送后等待（秒）</string></property></widget></item>
          <item><widget class="QDoubleSpinBox" name="scriptIntervalSpin"><property name="minimum"><double>0.100000000000000</double></property><property name="maximum"><double>86400.000000000000000</double></property><property name="value"><double>10.000000000000000</double></property></widget></item>
-         <item><widget class="QCheckBox" name="scriptHomeCheck"><property name="text"><string>每点后到中位（0x78）</string></property></widget></item>
+         <item><widget class="QCheckBox" name="scriptHomeCheck"><property name="text"><string>每点后回零位（0x20）</string></property></widget></item>
          <item><widget class="QCheckBox" name="scriptCompensationCheck">
           <property name="text"><string>叠加位姿补偿</string></property>
           <property name="toolTip"><string>使用开始时在「位姿补偿」页加载的模型。此开关独立控制脚本目标点。</string></property>
