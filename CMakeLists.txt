@@ -139,6 +139,7 @@ add_custom_command(TARGET RWCONTROL_QtHost POST_BUILD
         "${CMAKE_CURRENT_SOURCE_DIR}/config/motion/motion_script_example.json"
         "${CMAKE_CURRENT_SOURCE_DIR}/config/motion/motion_script_roll_pitch_grid.json"
         "${CMAKE_CURRENT_SOURCE_DIR}/config/motion/motion_script_roll_pitch_grid_sparse.json"
+        "${CMAKE_CURRENT_SOURCE_DIR}/config/motion/motion_script_fixed_point_pointing.json"
         "${CMAKE_CURRENT_SOURCE_DIR}/config/motion/motion_script_repeatability.json"
         "${CMAKE_CURRENT_SOURCE_DIR}/config/motion/motion_script_imu_mount_calibration.json"
         "$<TARGET_FILE_DIR:RWCONTROL_QtHost>/config/motion"
