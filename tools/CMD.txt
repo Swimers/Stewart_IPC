@@ -1,3 +1,7 @@
 python tools/pose_compensation_training/train.py --input "build/Release/output/script_static/Test2.csv" --output "build/Release/config/fnn/test2_attitude_compensation_model.json"
 
 & "$env:LOCALAPPDATA\Python\bin\python.exe" -u tools/pose_compensation_training/train.py --input "build/Release/output/script_static/Test2.csv" --output "build/Release/config/fnn/test2_attitude_compensation_model.json"
+
+$python = "$env:LOCALAPPDATA\Python\bin\python.exe"
+& $python tools/imu_mount_calibration/calibrate.py fit --samples 'build/Release/output/script_static/标定-1.csv' --output 'build/Release/output/script_static/标定-1.json'
+& $python tools/imu_mount_calibration/calibrate.py apply --calibration 'build/Release/output/script_static/标定-1.json' --input 'build/Release/output/script_static/数据集-1.csv' --output 'build/Release/output/script_static/数据集-1_imu_aligned.csv' --fit-command-reference
