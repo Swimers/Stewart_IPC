@@ -37,6 +37,18 @@ int main(int argc, char** argv)
         if (script.running()) return 7;
     }
 
+    script.start(4 * 5, true, true);
+    if (script.next() != Next::Home || script.sentPoints() != 0) return 20;
+    script.sent();
+    for (int sample = 1; sample <= 20; ++sample) {
+        if (script.next() != Next::Target || script.sentPoints() != sample - 1) return 21;
+        script.sent();
+        if (script.next() != Next::Home || script.sentPoints() != sample) return 22;
+        script.sent();
+    }
+    if (script.next() != Next::Finish) return 23;
+    script.stop();
+
     QTemporaryDir files;
     CsvWriter writer;
     QString error;

@@ -33,10 +33,23 @@ void MainWindow::loadMotionScript()
         QMessageBox::warning(this, QString::fromUtf8("脚本格式错误"), QString::fromUtf8("需要包含非空 points 数组的 JSON 对象。"));
         return;
     }
+    const QJsonArray targets = list.toArray();
+    int rounds = 1;
+    const QJsonValue repeatability = doc.object().value(QStringLiteral("repeatabilityRounds"));
+    if (!repeatability.isUndefined()) {
+        const double requested = repeatability.toDouble();
+        if (!repeatability.isDouble() || requested < 2 || requested > std::numeric_limits<int>::max() / targets.size()
+            || std::floor(requested) != requested) {
+            QMessageBox::warning(this, QString::fromUtf8("脚本格式错误"),
+                QString::fromUtf8("repeatabilityRounds 须为至少 2 的整数，且展开后的点数不能溢出。"));
+            return;
+        }
+        rounds = static_cast<int>(requested);
+    }
     const QStringList names = {QStringLiteral("x"), QStringLiteral("y"), QStringLiteral("z"),
                                QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("c")};
     int line = 0;
-    for (const QJsonValue& item : list.toArray()) {
+    for (const QJsonValue& item : targets) {
         ++line;
         const QJsonObject obj = item.toObject();
         ScriptPoint point;
@@ -58,9 +71,19 @@ void MainWindow::loadMotionScript()
         points.append(point);
     }
     m_scriptPoints = points;
+    m_scriptRounds = rounds;
+    const bool repeatabilityRun = rounds > 1;
+    if (repeatabilityRun) {
+        ui->scriptHomeCheck->setChecked(true);
+        ui->scriptSaveCheck->setChecked(true);
+    }
+    ui->scriptHomeCheck->setEnabled(!repeatabilityRun);
+    ui->scriptSaveCheck->setEnabled(!repeatabilityRun);
     ui->scriptPathEdit->setText(path);
     ui->scriptPreview->setPlainText(QString::fromUtf8(raw));
-    ui->scriptStatusLabel->setText(QString::fromUtf8("已加载 %1 个点").arg(points.size()));
+    ui->scriptStatusLabel->setText(repeatabilityRun
+        ? QString::fromUtf8("重复定位：每轮 %1 点，共 %2 轮；启动及每点后归中").arg(points.size()).arg(rounds)
+        : QString::fromUtf8("已加载 %1 个点").arg(points.size()));
 }
 
 void MainWindow::startMotionScript()
@@ -70,7 +93,9 @@ void MainWindow::startMotionScript()
         QMessageBox::warning(this, QString::fromUtf8("脚本为空"), QString::fromUtf8("请先加载脚本。"));
         return;
     }
-    if (!ui->scriptSaveCheck->isChecked() && ui->scriptImuCombo->currentIndex() != 0) {
+    const bool repeatabilityRun = m_scriptRounds > 1;
+    const bool saveStatic = repeatabilityRun || ui->scriptSaveCheck->isChecked();
+    if (!saveStatic && ui->scriptImuCombo->currentIndex() != 0) {
         QMessageBox::warning(this, QString::fromUtf8("未启用保存"), QString::fromUtf8("保存 IMU 姿态前请勾选保存下平台静态点。"));
         return;
     }
@@ -108,7 +133,7 @@ void MainWindow::startMotionScript()
         }
     }
     if (!ensureUdpBound() || !targetEndpoint(&m_scriptHost, &m_scriptPort)) return;
-    if (ui->scriptSaveCheck->isChecked()) {
+    if (saveStatic) {
         QString error;
         m_scriptImuChannel = ui->scriptImuCombo->currentIndex() - 1;
         if (m_scriptImuChannel >= 0 && !m_imus[m_scriptImuChannel]->isOpen()) {
@@ -140,6 +165,7 @@ void MainWindow::startMotionScript()
         if (!compensatedCommands.isEmpty()) {
             header += ",z_target_mm,a_target_deg,b_target_deg,c_target_deg,x_target_mm,y_target_mm";
         }
+        if (repeatabilityRun) header += ",round,point_in_round";
         header += '\n';
         if (m_scriptCsv.write(header) != header.size() || !m_scriptCsv.flush()) {
             const QString errorText = m_scriptCsv.errorString(); m_scriptCsv.close();
@@ -160,7 +186,8 @@ void MainWindow::startMotionScript()
     if (!m_scriptCompensatedCommands.isEmpty()) {
         appendLog("SYS", QString::fromUtf8("脚本位姿补偿模型：%1").arg(m_poseCompensator.modelPath()));
     }
-    m_scriptSequence.start(m_scriptPoints.size(), ui->scriptHomeCheck->isChecked());
+    m_scriptSequence.start(m_scriptPoints.size() * m_scriptRounds,
+        repeatabilityRun || ui->scriptHomeCheck->isChecked(), repeatabilityRun);
     ui->scriptLoadButton->setEnabled(false);
     ui->scriptStartButton->setEnabled(false);
     ui->scriptIntervalSpin->setEnabled(false);
@@ -185,9 +212,9 @@ void MainWindow::stopMotionScript(const QString& reason)
     ui->scriptLoadButton->setEnabled(true);
     ui->scriptStartButton->setEnabled(true);
     ui->scriptIntervalSpin->setEnabled(true);
-    ui->scriptHomeCheck->setEnabled(true);
+    ui->scriptHomeCheck->setEnabled(m_scriptRounds == 1);
     ui->scriptCompensationCheck->setEnabled(true);
-    ui->scriptSaveCheck->setEnabled(true);
+    ui->scriptSaveCheck->setEnabled(m_scriptRounds == 1);
     ui->scriptCsvNameEdit->setEnabled(true);
     ui->scriptWindowSpin->setEnabled(true);
     ui->scriptImuCombo->setEnabled(true);
@@ -212,7 +239,8 @@ void MainWindow::advanceMotionScript()
         return;
     }
     const bool home = m_scriptSequence.next() == ScriptSequence::Next::Home;
-    const int index = m_scriptSequence.sentPoints();
+    const int sent = m_scriptSequence.sentPoints();
+    const int index = sent % m_scriptPoints.size();
     QVector<float> command;
     quint8 speed = 0;
     QByteArray packet;
@@ -230,7 +258,11 @@ void MainWindow::advanceMotionScript()
     }
     m_commandHost = home ? QHostAddress{} : m_scriptHost;
     m_commandPort = m_scriptPort;
-    QString label = home ? QString::fromUtf8("脚本到中位 0x78") : QString::fromUtf8("脚本目标 %1/%2 0x20").arg(index + 1).arg(m_scriptPoints.size());
+    QString label = home ? QString::fromUtf8("脚本到中位 0x78")
+        : QString::fromUtf8("脚本目标 %1/%2 0x20").arg(sent + 1).arg(m_scriptPoints.size() * m_scriptRounds);
+    if (!home && m_scriptRounds > 1) {
+        label += QString::fromUtf8(" · 第 %1 轮第 %2 点").arg(sent / m_scriptPoints.size() + 1).arg(index + 1);
+    }
     if (!home && !m_scriptCompensatedCommands.isEmpty()) {
         label += QString::fromUtf8("（已补偿）");
     }
@@ -274,7 +306,8 @@ bool MainWindow::saveScriptPoint()
         stopMotionScript(QString::fromUtf8("静态采样失败：正解未收敛，未写入当前点"));
         return false;
     }
-    const int index = m_scriptSequence.sentPoints() - 1;
+    const int sampleIndex = m_scriptSequence.sentPoints() - 1;
+    const int index = sampleIndex % m_scriptPoints.size();
     const ScriptPoint& point = m_scriptPoints[index];
     QStringList fields{QString::number(m_scriptSequence.sentPoints())};
     for (float value : motionScriptCommand(index)) fields << QString::number(value, 'g', 9);
@@ -293,6 +326,9 @@ bool MainWindow::saveScriptPoint()
     if (!m_scriptCompensatedCommands.isEmpty()) {
         // Preserve the original JSON precision for comparison with the float32 wire command.
         for (int axis : {2, 3, 4, 5, 0, 1}) fields << QString::number(point.pose[axis], 'g', 17);
+    }
+    if (m_scriptRounds > 1) {
+        fields << QString::number(sampleIndex / m_scriptPoints.size() + 1) << QString::number(index + 1);
     }
     const QByteArray row = (fields.join(QLatin1Char(',')) + QLatin1Char('\n')).toUtf8();
     if (m_scriptCsv.write(row) != row.size() || !m_scriptCsv.flush()) {

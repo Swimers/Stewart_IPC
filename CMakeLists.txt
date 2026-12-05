@@ -135,5 +135,6 @@ add_custom_command(TARGET RWCONTROL_QtHost POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
         "${CMAKE_CURRENT_SOURCE_DIR}/config/motion/motion_script_example.json"
         "${CMAKE_CURRENT_SOURCE_DIR}/config/motion/motion_script_roll_pitch_grid.json"
+        "${CMAKE_CURRENT_SOURCE_DIR}/config/motion/motion_script_repeatability.json"
         "$<TARGET_FILE_DIR:RWCONTROL_QtHost>/config/motion"
 )

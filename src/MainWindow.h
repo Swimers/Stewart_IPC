@@ -165,6 +165,7 @@ private:
         quint8 speed = 1;
     };
     QVector<ScriptPoint> m_scriptPoints;
+    int m_scriptRounds = 1;
     QVector<QVector<float>> m_scriptCompensatedCommands;
     QTimer m_scriptTimer;
     QHostAddress m_scriptHost;

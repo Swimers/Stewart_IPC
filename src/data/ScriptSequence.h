@@ -4,11 +4,11 @@
 class ScriptSequence {
 public:
     enum class Next { Idle, Target, Home, Finish };
-    void start(int points, bool returnHome) {
+    void start(int points, bool returnHome, bool startAtHome = false) {
         m_size = points;
         m_sent = 0;
         m_returnHome = returnHome;
-        m_next = points ? Next::Target : Next::Finish;
+        m_next = points == 0 ? Next::Finish : (startAtHome ? Next::Home : Next::Target);
     }
     void sent() {
         if (m_next == Next::Target) {
