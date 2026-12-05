@@ -5,7 +5,10 @@
 #include <QtMath>
 
 #include <climits>
+#include <algorithm>
 #include <cmath>
+#include <cstring>
+#include <utility>
 
 namespace imu {
 namespace {
@@ -17,6 +20,47 @@ constexpr double kGravity = 9.80665;
 constexpr quint8 kAnoHead = 0xAA;
 constexpr quint8 kAnoIcm42688Id = 0xF1;
 constexpr quint8 kAnoQuaternionId = 0x04;
+constexpr quint8 kAnoV8Head = 0xAB;
+constexpr int kAnoV8HeaderSize = 6;
+constexpr quint8 kAnoV8StatusId = 0xF8;
+
+int anoV8PayloadSize(quint8 id)
+{
+    switch (id) {
+    case 0xF1: return 24;
+    case 0xF2:
+    case 0xF3:
+    case 0xF4:
+    case 0xF5: return 12;
+    case kAnoV8StatusId: return 11;
+    case 0xF9:
+    case 0xFA: return 28;
+    default: return -1;
+    }
+}
+
+quint32 readUInt32LE(const QByteArray& data, int offset)
+{
+    return qFromLittleEndian<quint32>(reinterpret_cast<const uchar*>(data.constData() + offset));
+}
+
+std::array<double, 3> readFloat3LE(const QByteArray& data, int offset)
+{
+    std::array<double, 3> values{};
+    for (int axis = 0; axis < 3; ++axis) {
+        const quint32 bits = readUInt32LE(data, offset + 4 * axis);
+        float value;
+        static_assert(sizeof(value) == sizeof(bits));
+        std::memcpy(&value, &bits, sizeof(value));
+        values[axis] = value;
+    }
+    return values;
+}
+
+bool finiteVector(const std::array<double, 3>& values)
+{
+    return std::all_of(values.cbegin(), values.cend(), [](double value) { return std::isfinite(value); });
+}
 
 qint16 readInt16LE(const QByteArray& data, int offset)
 {
@@ -56,13 +100,13 @@ bool verifyAnoChecksum(const QByteArray& frame)
     }
     quint8 sum1 = 0;
     quint8 sum2 = 0;
-    const int len = static_cast<quint8>(frame.at(3));
-    for (int i = 0; i < 4 + len; ++i) {
+    const int end = frame.size() - 2;
+    for (int i = 0; i < end; ++i) {
         sum1 = static_cast<quint8>(sum1 + static_cast<quint8>(frame.at(i)));
         sum2 = static_cast<quint8>(sum2 + sum1);
     }
-    return static_cast<quint8>(frame.at(4 + len)) == sum1
-        && static_cast<quint8>(frame.at(5 + len)) == sum2;
+    return static_cast<quint8>(frame.at(end)) == sum1
+        && static_cast<quint8>(frame.at(end + 1)) == sum2;
 }
 
 double clampUnit(double value)
@@ -103,6 +147,7 @@ bool ImuSerialClient::open(const QString& portName, qint32 baudRate, QString* er
 
     m_buffer.clear();
     m_latest = ImuSample{};
+    m_anoV8Pending = {};
     emit opened(portName, baudRate);
     return true;
 }
@@ -112,6 +157,7 @@ void ImuSerialClient::close()
     if (m_serial.isOpen()) {
         m_serial.close();
         m_buffer.clear();
+        m_anoV8Pending = {};
         emit closed();
     }
 }
@@ -124,6 +170,7 @@ void ImuSerialClient::setProtocol(ImuProtocol protocol)
     m_protocol = protocol;
     m_buffer.clear();
     m_latest = ImuSample{};
+    m_anoV8Pending = {};
     m_totalBytesReceived = 0;
 }
 
@@ -167,14 +214,15 @@ ImuSample ImuSerialClient::latest() const
 
 void ImuSerialClient::readAvailable()
 {
-    const QByteArray chunk = m_serial.readAll();
+    processBytes(m_serial.readAll());
+}
+
+void ImuSerialClient::processBytes(const QByteArray& chunk)
+{
     m_totalBytesReceived += chunk.size();
     emit bytesReceived(m_totalBytesReceived, chunk);
 
     m_buffer.append(chunk);
-    if (m_buffer.size() > 4096) {
-        m_buffer = m_buffer.right(4096);
-    }
     if (parseBuffer()) {
         emit sampleUpdated(m_latest);
     }
@@ -186,6 +234,7 @@ void ImuSerialClient::onSerialError(QSerialPort::SerialPortError error)
         return;
     }
     emit serialError(m_serial.errorString());
+    if (error == QSerialPort::ResourceError) close();
 }
 
 bool ImuSerialClient::parseBuffer()
@@ -194,22 +243,55 @@ bool ImuSerialClient::parseBuffer()
     while (true) {
         const bool allowHwt = m_protocol == ImuProtocol::Auto || m_protocol == ImuProtocol::Hwt6033;
         const bool allowAno = m_protocol == ImuProtocol::Auto || m_protocol == ImuProtocol::AnoDt;
+        const bool allowAnoV8 = m_protocol == ImuProtocol::Auto || m_protocol == ImuProtocol::AnoDtV8;
         const int canHead = allowHwt ? m_buffer.indexOf("AT", 0) : -1;
         const int payloadHead = allowHwt ? m_buffer.indexOf(char(0x55)) : -1;
         const int anoHead = allowAno ? m_buffer.indexOf(char(kAnoHead)) : -1;
-        if (canHead < 0 && payloadHead < 0 && anoHead < 0) {
-            m_buffer.clear();
+        const int anoV8Head = allowAnoV8 ? m_buffer.indexOf(char(kAnoV8Head)) : -1;
+        if (canHead < 0 && payloadHead < 0 && anoHead < 0 && anoV8Head < 0) {
+            // Retain a partial HWT CAN prefix across readyRead calls.
+            m_buffer = allowHwt && m_buffer.endsWith('A') ? QByteArray("A") : QByteArray();
             return updated;
         }
 
-        const int nextHead = qMin(canHead >= 0 ? canHead : INT_MAX,
-                                  qMin(payloadHead >= 0 ? payloadHead : INT_MAX,
-                                       anoHead >= 0 ? anoHead : INT_MAX));
+        int nextHead = INT_MAX;
+        for (int head : {canHead, payloadHead, anoHead, anoV8Head}) {
+            if (head >= 0) nextHead = qMin(nextHead, head);
+        }
         if (nextHead > 0) {
             m_buffer.remove(0, nextHead);
         }
 
-        if (allowAno && m_buffer.size() >= 2
+        if (allowAnoV8 && static_cast<quint8>(m_buffer.at(0)) == kAnoV8Head) {
+            constexpr char address[] = "\xAB\x42\xFE";
+            if (!QByteArray(address, 3).startsWith(m_buffer.left(3))) {
+                m_buffer.remove(0, 1);
+                continue;
+            }
+            if (m_buffer.size() < kAnoV8HeaderSize) return updated;
+            const quint8 id = static_cast<quint8>(m_buffer.at(3));
+            const int payloadSize = qFromLittleEndian<quint16>(reinterpret_cast<const uchar*>(m_buffer.constData() + 4));
+            if (payloadSize != anoV8PayloadSize(id)) {
+                emit frameRejected(QString::fromUtf8("ANO V8 ID 或长度无效"), m_buffer.left(kAnoV8HeaderSize));
+                m_anoV8Pending = {};
+                m_buffer.remove(0, 1);
+                continue;
+            }
+            const int frameSize = kAnoV8HeaderSize + payloadSize + 2;
+            if (m_buffer.size() < frameSize) return updated;
+            const QByteArray frame = m_buffer.left(frameSize);
+            if (!verifyAnoChecksum(frame)) {
+                emit frameRejected(QString::fromUtf8("ANO V8 校验失败"), frame);
+                if (id == kAnoV8StatusId) m_anoV8Pending = {};
+                m_buffer.remove(0, 1);
+                continue;
+            }
+            m_buffer.remove(0, frameSize);
+            updated = parseAnoV8Frame(id, frame) || updated;
+            continue;
+        }
+
+        if (allowAno
             && static_cast<quint8>(m_buffer.at(0)) == kAnoHead) {
             if (m_buffer.size() < 4) {
                 return updated;
@@ -296,6 +378,7 @@ void ImuSerialClient::parseHwtFrame(const QByteArray& frame)
 {
     const quint8 type = static_cast<quint8>(frame.at(1));
     const std::array<qint16, 3> raw = readRaw3(frame);
+    if (m_latest.protocol != ImuProtocol::Hwt6033) m_latest = {};
     m_latest.protocol = ImuProtocol::Hwt6033;
 
     switch (type) {
@@ -344,6 +427,7 @@ void ImuSerialClient::parseHwtFrame(const QByteArray& frame)
 
     m_latest.timestampMs = QDateTime::currentMSecsSinceEpoch();
     emit rawFrameReceived(type, frame);
+    emit measurementDecoded(m_latest, type);
 }
 
 void ImuSerialClient::parseAnoFrame(const QByteArray& frame)
@@ -351,6 +435,7 @@ void ImuSerialClient::parseAnoFrame(const QByteArray& frame)
     const quint8 id = static_cast<quint8>(frame.at(2));
     const int len = static_cast<quint8>(frame.at(3));
     const int dataOffset = 4;
+    if (m_latest.protocol != ImuProtocol::AnoDt) m_latest = {};
     m_latest.protocol = ImuProtocol::AnoDt;
 
     if (id == kAnoIcm42688Id && len == 12) {
@@ -412,6 +497,9 @@ void ImuSerialClient::parseAnoFrame(const QByteArray& frame)
                 readInt16LE(frame, dataOffset + 2),
                 readInt16LE(frame, dataOffset + 4),
             };
+        } else {
+            emit frameRejected(QString::fromUtf8("ANO 四元数无效"), frame);
+            return;
         }
     } else {
         return;
@@ -419,6 +507,76 @@ void ImuSerialClient::parseAnoFrame(const QByteArray& frame)
 
     m_latest.timestampMs = QDateTime::currentMSecsSinceEpoch();
     emit rawFrameReceived(id, frame);
+    emit measurementDecoded(m_latest, id);
+}
+
+bool ImuSerialClient::parseAnoV8Frame(quint8 id, const QByteArray& frame)
+{
+    emit rawFrameReceived(id, frame);
+    if (id == kAnoV8StatusId) {
+        ImuSample next = std::move(m_anoV8Pending.sample);
+        m_anoV8Pending = {};
+        next.protocol = ImuProtocol::AnoDtV8;
+        next.timestampMs = QDateTime::currentMSecsSinceEpoch();
+
+        auto& round = next.anoV8;
+        round.sequence = readUInt32LE(frame, 6);
+        round.readMs = readUInt32LE(frame, 10);
+        round.initMask = static_cast<quint8>(frame.at(14)) & 0x1F;
+        round.validMask &= static_cast<quint8>(frame.at(15)) & 0x1F;
+        next.hasAcceleration = next.hasGyro = (round.validMask & 1) != 0;
+        if (!next.hasAcceleration) {
+            next.accelerationG = {};
+            next.accelerationMs2 = {};
+            next.gyroRadps = {};
+            next.gyroDps = {};
+            next.lastAccelerationFrame.clear();
+            next.lastGyroFrame.clear();
+        }
+        if (m_latest.protocol == ImuProtocol::AnoDtV8) {
+            next.accelerationFrameCount = m_latest.accelerationFrameCount;
+            next.gyroFrameCount = m_latest.gyroFrameCount;
+        }
+        if (next.hasAcceleration) {
+            ++next.accelerationFrameCount;
+            ++next.gyroFrameCount;
+        }
+        for (int i = 0; i < 4; ++i) {
+            if (!(round.validMask & (2 << i))) round.adxlG[i] = {};
+        }
+        m_latest = std::move(next);
+        emit measurementDecoded(m_latest, id);
+        return true;
+    }
+
+    if (id < 0xF1 || id > 0xF5) return false; // F9/FA diagnostics
+    if (id <= m_anoV8Pending.lastSensorId) m_anoV8Pending = {};
+    m_anoV8Pending.lastSensorId = id;
+    auto& sample = m_anoV8Pending.sample;
+    const auto accelerationG = readFloat3LE(frame, kAnoV8HeaderSize);
+    if (!finiteVector(accelerationG)) {
+        emit frameRejected(QString::fromUtf8("ANO V8 加速度数据无效"), frame);
+        return false;
+    }
+    if (id == 0xF1) {
+        const auto gyroRadps = readFloat3LE(frame, kAnoV8HeaderSize + 12);
+        if (!finiteVector(gyroRadps)) {
+            emit frameRejected(QString::fromUtf8("ANO V8 角速度数据无效"), frame);
+            return false;
+        }
+        sample.accelerationG = accelerationG;
+        sample.gyroRadps = gyroRadps;
+        for (int axis = 0; axis < 3; ++axis) {
+            sample.accelerationMs2[axis] = accelerationG[axis] * kGravity;
+            sample.gyroDps[axis] = qRadiansToDegrees(gyroRadps[axis]);
+        }
+        sample.lastAccelerationFrame = frame;
+        sample.lastGyroFrame = frame;
+    } else {
+        sample.anoV8.adxlG[id - 0xF2] = accelerationG;
+    }
+    sample.anoV8.validMask |= static_cast<quint8>(1 << (id - 0xF1));
+    return false;
 }
 
 } // namespace imu

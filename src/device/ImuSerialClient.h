@@ -12,6 +12,15 @@ enum class ImuProtocol {
     Auto,
     Hwt6033,
     AnoDt,
+    AnoDtV8,
+};
+
+struct AnoV8Round {
+    quint32 sequence = 0;
+    quint32 readMs = 0;
+    quint8 initMask = 0;
+    quint8 validMask = 0;
+    std::array<std::array<double, 3>, 4> adxlG{}; // F2–F5 in wire order
 };
 
 struct ImuSample {
@@ -37,6 +46,7 @@ struct ImuSample {
     quint64 quaternionFrameCount = 0;
     ImuProtocol protocol = ImuProtocol::Auto;
     qint64 timestampMs = 0;
+    AnoV8Round anoV8;
 };
 
 class ImuSerialClient : public QObject {
@@ -60,22 +70,32 @@ signals:
     void closed();
     void bytesReceived(qint64 totalBytes, const QByteArray& chunk);
     void sampleUpdated(const imu::ImuSample& sample);
+    // One event per legacy measurement frame or completed ANO V8 round.
+    void measurementDecoded(const imu::ImuSample& sample, quint8 frameId);
     void rawFrameReceived(quint8 frameType, const QByteArray& frame);
     void frameRejected(const QString& reason, const QByteArray& frame);
     void serialError(const QString& message);
 
 private slots:
     void readAvailable();
+    void processBytes(const QByteArray& chunk);
     void onSerialError(QSerialPort::SerialPortError error);
 
 private:
     bool parseBuffer();
     void parseHwtFrame(const QByteArray& frame);
     void parseAnoFrame(const QByteArray& frame);
+    bool parseAnoV8Frame(quint8 id, const QByteArray& frame);
+
+    struct AnoV8Pending {
+        ImuSample sample;
+        quint8 lastSensorId = 0;
+    };
 
     QSerialPort m_serial;
     QByteArray m_buffer;
     ImuSample m_latest;
+    AnoV8Pending m_anoV8Pending;
     ImuProtocol m_protocol = ImuProtocol::Auto;
     qint64 m_totalBytesReceived = 0;
 };

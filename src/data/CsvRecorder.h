@@ -38,3 +38,18 @@ private:
     bool m_includeAbsoluteLengths = false;
     int m_sampleCount = 0;
 };
+
+class ImuCsvRecorder {
+public:
+    bool start(const QString& path, int channel, QString* error);
+    void appendSample(const imu::ImuSample& sample, quint8 frameId);
+    void stop() { m_writer.stop(); m_sessionOpen = false; }
+    bool sessionOpen() const { return m_sessionOpen; }
+    QString takeError() { return m_writer.takeError(); }
+    int writtenRows() const { return m_writer.written(); }
+    QString filePath() const { return m_writer.fileName(); }
+
+private:
+    CsvWriter m_writer;
+    bool m_sessionOpen = false;
+};

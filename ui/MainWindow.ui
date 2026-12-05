@@ -2209,6 +2209,13 @@
         <string>IMU</string>
        </attribute>
        <layout class="QVBoxLayout" name="imuLayout">
+        <item alignment="Qt::AlignLeft">
+         <widget class="QPushButton" name="imuOutputButton">
+          <property name="text">
+           <string>打开 IMU 保存目录</string>
+          </property>
+         </widget>
+        </item>
         <item>
          <widget class="QGroupBox" name="imuConnectionGroup">
           <property name="title">
@@ -2237,6 +2244,11 @@
              <item>
               <property name="text">
                <string>ANO DT</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>ANO DT V8.10 原始数据</string>
               </property>
              </item>
             </widget>

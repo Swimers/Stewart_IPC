@@ -4,6 +4,8 @@
 #include <QLocale>
 #include <QStringList>
 
+#include <limits>
+
 namespace {
 
 QString csvCell(const QString& value)
@@ -34,6 +36,11 @@ QString number(double value)
     return QLocale::c().toString(value, 'f', 6);
 }
 
+QString rawFloat(double value)
+{
+    return QLocale::c().toString(value, 'g', std::numeric_limits<float>::max_digits10);
+}
+
 QString imuProtocolName(imu::ImuProtocol protocol)
 {
     switch (protocol) {
@@ -41,6 +48,8 @@ QString imuProtocolName(imu::ImuProtocol protocol)
         return "HWT6033";
     case imu::ImuProtocol::AnoDt:
         return "ANO_DT";
+    case imu::ImuProtocol::AnoDtV8:
+        return "ANO_DT_V8";
     case imu::ImuProtocol::Auto:
     default:
         return "AUTO";
@@ -70,7 +79,7 @@ void appendImuHeaders(QStringList& cells, int channel)
 void appendEmptyImuCells(QStringList& cells)
 {
     for (int index = 0; index < 15; ++index) {
-        cells << QString();
+        cells << QStringLiteral("0");
     }
 }
 
@@ -86,19 +95,50 @@ void appendImuCells(QStringList& cells, const CsvRecorder::ImuSnapshot& snapshot
           << imuProtocolName(sample.protocol)
           << QString::number(sample.timestampMs);
 
-    for (int axis = 0; axis < 3; ++axis) {
-        cells << (sample.hasAcceleration ? number(sample.accelerationG[axis]) : QString());
+    const bool anoV8 = sample.protocol == imu::ImuProtocol::AnoDtV8;
+    for (double value : sample.accelerationG) {
+        cells << (sample.hasAcceleration ? (anoV8 ? rawFloat(value) : number(value)) : QStringLiteral("0"));
     }
     for (int axis = 0; axis < 3; ++axis) {
-        cells << (sample.hasGyro ? number(sample.gyroDps[axis]) : QString());
+        cells << (sample.hasGyro ? number(sample.gyroDps[axis]) : QStringLiteral("0"));
     }
     for (int axis = 0; axis < 3; ++axis) {
-        cells << (sample.hasAngle ? number(sample.angleDeg[axis]) : QString());
+        cells << (sample.hasAngle ? number(sample.angleDeg[axis]) : QStringLiteral("0"));
     }
 
     cells << QString::number(sample.accelerationFrameCount)
           << QString::number(sample.gyroFrameCount)
           << QString::number(sample.angleFrameCount);
+}
+
+void appendAnoV8Headers(QStringList& cells, int channel)
+{
+    const QString prefix = QStringLiteral("imu%1_ano_v8_").arg(channel + 1);
+    cells << prefix + "sequence" << prefix + "read_ms" << prefix + "init_mask" << prefix + "valid_mask";
+    for (const char* axis : {"x", "y", "z"}) cells << prefix + "gyro_" + axis + "_radps";
+    // F2 through F5 correspond to H1, H2, H4, H3 on the board.
+    for (int sensor : {1, 2, 4, 3}) {
+        for (const char* axis : {"x", "y", "z"}) {
+            cells << prefix + QStringLiteral("adxl355_h%1_acc_%2_g").arg(sensor).arg(QLatin1String(axis));
+        }
+    }
+}
+
+void appendAnoV8Cells(QStringList& cells, const CsvRecorder::ImuSnapshot& snapshot)
+{
+    const bool valid = snapshot.valid && snapshot.sample.protocol == imu::ImuProtocol::AnoDtV8;
+    const imu::AnoV8Round empty;
+    const auto& round = valid ? snapshot.sample.anoV8 : empty;
+    cells << QString::number(round.sequence) << QString::number(round.readMs)
+          << QString::number(round.initMask) << QString::number(round.validMask);
+    for (int axis = 0; axis < 3; ++axis) {
+        cells << ((round.validMask & 1) ? rawFloat(snapshot.sample.gyroRadps[axis]) : QStringLiteral("0"));
+    }
+    for (int i = 0; i < static_cast<int>(round.adxlG.size()); ++i) {
+        for (double value : round.adxlG[i]) {
+            cells << ((round.validMask & (2 << i)) ? rawFloat(value) : QStringLiteral("0"));
+        }
+    }
 }
 
 } // namespace
@@ -151,6 +191,7 @@ bool CsvRecorder::start(const QString& filePath, bool includeAbsoluteLengths, QS
             headers << QStringLiteral("L%1_abs_mm").arg(leg);
         }
     }
+    for (int channel = 0; channel < 4; ++channel) appendAnoV8Headers(headers, channel);
     m_includeAbsoluteLengths = includeAbsoluteLengths;
     m_sampleCount = 0;
     return m_writer.start(filePath, QIODevice::WriteOnly | QIODevice::NewOnly | QIODevice::Text,
@@ -203,6 +244,10 @@ bool CsvRecorder::appendSample(const rwcontrol::Feedback& feedback,
                 cells << (index < absoluteLengths.size() ? number(absoluteLengths[index]) : QString());
             }
         }
+        const ImuSnapshot empty;
+        for (int channel = 0; channel < 4; ++channel) {
+            appendAnoV8Cells(cells, channel < imuSnapshots.size() ? imuSnapshots[channel] : empty);
+        }
 
         return csvLine(cells).toUtf8();
     });
@@ -216,5 +261,26 @@ bool CsvRecorder::insertSeparator(const QString& label)
     const auto timestamp = QDateTime::currentDateTime();
     return m_writer.append([timestamp, label] {
         return QString("%1,>>> %2 <<<\n").arg(timestamp.toString(Qt::ISODateWithMs), label).toUtf8();
+    });
+}
+
+bool ImuCsvRecorder::start(const QString& path, int channel, QString* error)
+{
+    QStringList header{QStringLiteral("frame_id")};
+    appendImuHeaders(header, channel);
+    appendAnoV8Headers(header, channel);
+    m_sessionOpen = m_writer.start(path, QIODevice::WriteOnly | QIODevice::NewOnly | QIODevice::Text,
+                                  QByteArray::fromHex("efbbbf") + csvLine(header).toUtf8(), error);
+    return m_sessionOpen;
+}
+
+void ImuCsvRecorder::appendSample(const imu::ImuSample& sample, quint8 frameId)
+{
+    if (!m_writer.active()) return;
+    m_writer.append([snapshot = CsvRecorder::ImuSnapshot{true, sample}, frameId] {
+        QStringList cells{QStringLiteral("0x%1").arg(frameId, 2, 16, QLatin1Char('0')).toUpper()};
+        appendImuCells(cells, snapshot);
+        appendAnoV8Cells(cells, snapshot);
+        return csvLine(cells).toUtf8();
     });
 }

@@ -8,7 +8,7 @@ namespace AppPaths {
 inline QDir models() {
     return QDir(QCoreApplication::applicationDirPath() + QStringLiteral("/config/fnn"));
 }
-enum class Recording { LowerLeg, UpperLeg, LowerPose, ScriptStatic };
+enum class Recording { LowerLeg, UpperLeg, LowerPose, ScriptStatic, Imu };
 
 inline const char* recordingCategory(Recording kind)
 {
@@ -17,6 +17,7 @@ inline const char* recordingCategory(Recording kind)
     case Recording::UpperLeg: return "leg_length_upper";
     case Recording::LowerPose: return "pose_lower";
     case Recording::ScriptStatic: return "script_static";
+    case Recording::Imu: return "imu";
     }
     Q_UNREACHABLE();
     return "";
@@ -37,7 +38,7 @@ inline bool ensureRecordingDirectory(const QDir& directory, QString* error)
     return false;
 }
 
-inline QString recordingPath(Recording kind, QString name, QString* error)
+inline QString recordingPath(Recording kind, QString name, QString* error, const QString& defaultPrefix = {})
 {
     const QDir directory = recordingDirectory(kind);
     name = name.trimmed();
@@ -53,7 +54,8 @@ inline QString recordingPath(Recording kind, QString name, QString* error)
             return {};
         }
     } else {
-        const QString stem = QString::fromLatin1(recordingCategory(kind)) + QLatin1Char('_')
+        const QString prefix = defaultPrefix.isEmpty() ? QString::fromLatin1(recordingCategory(kind)) : defaultPrefix;
+        const QString stem = prefix + QLatin1Char('_')
             + QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd_HHmmss_zzz"));
         name = stem + QStringLiteral(".csv");
         for (int suffix = 1; directory.exists(name); ++suffix) {

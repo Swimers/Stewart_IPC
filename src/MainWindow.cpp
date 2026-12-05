@@ -48,6 +48,8 @@ constexpr qint64 kPeriodicUiMinIntervalMs = 50;
 constexpr int kImuUiIntervalMs = 50;
 constexpr int kEncoderZeroWindowMs = 2000;
 constexpr int kAnoDtDefaultBaud = 500000;
+constexpr int kAnoV8DefaultBaud = 921600;
+constexpr qint64 kAnoV8MaxAgeMs = 200;
 constexpr int kHwt6033DefaultBaud = 2000000;
 
 QString imuProtocolName(imu::ImuProtocol protocol)
@@ -57,6 +59,8 @@ QString imuProtocolName(imu::ImuProtocol protocol)
         return QStringLiteral("HWT6033");
     case imu::ImuProtocol::AnoDt:
         return QStringLiteral("ANO DT");
+    case imu::ImuProtocol::AnoDtV8:
+        return QStringLiteral("ANO DT V8.10");
     case imu::ImuProtocol::Auto:
     default:
         return QString::fromUtf8("自动");
@@ -68,6 +72,7 @@ void addImuProtocolItems(QComboBox* combo)
     combo->addItem(QString::fromUtf8("自动"));
     combo->addItem(QString::fromUtf8("HWT6033 USB-CAN"));
     combo->addItem(QString::fromUtf8("ANO DT"));
+    combo->addItem(QString::fromUtf8("ANO DT V8.10 原始数据"));
 }
 
 QTableWidget* createImuTable(QWidget* parent)
@@ -344,12 +349,34 @@ void MainWindow::setupImuUi()
     }
 
     for (int channel = 0; channel < kImuChannelCount; ++channel) {
-        auto* table = m_imuWidgets[channel].table;
+        auto& widgets = m_imuWidgets[channel];
+        auto* table = widgets.table;
+        auto* recordingLayout = new QHBoxLayout;
+        widgets.recordStartButton = new QPushButton(QString::fromUtf8("开始保存"));
+        widgets.recordStopButton = new QPushButton(QString::fromUtf8("停止保存"));
+        widgets.recordStatusLabel = new QLabel(QString::fromUtf8("未录制"));
+        widgets.recordStartButton->setEnabled(false);
+        widgets.recordStopButton->setEnabled(false);
+        widgets.recordStatusLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
+        recordingLayout->addWidget(widgets.recordStartButton);
+        recordingLayout->addWidget(widgets.recordStopButton);
+        recordingLayout->addWidget(widgets.recordStatusLabel, 1);
+        auto* layout = qobject_cast<QVBoxLayout*>(table->parentWidget()->layout());
+        layout->insertLayout(layout->indexOf(table), recordingLayout);
+
+        table->setRowCount(8);
+        table->setVerticalHeaderLabels({
+            QString::fromUtf8("加速度 g"), QString::fromUtf8("角速度 °/s"),
+            QString::fromUtf8("姿态角 °"), QString::fromUtf8("SCH16T 角速度 rad/s"),
+            QString::fromUtf8("ADXL355 H1 加速度 g"), QString::fromUtf8("ADXL355 H2 加速度 g"),
+            QString::fromUtf8("ADXL355 H4 加速度 g"), QString::fromUtf8("ADXL355 H3 加速度 g"),
+        });
         for (int row = 0; row < table->rowCount(); ++row) {
             for (int col = 0; col < table->columnCount(); ++col) {
                 table->setItem(row, col, new QTableWidgetItem("-"));
             }
         }
+        for (int row = 3; row < table->rowCount(); ++row) table->hideRow(row);
         table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
         table->verticalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
         table->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -385,6 +412,7 @@ void MainWindow::setupConnections()
     connectOutputFolder(ui->browseUpperCsvButton, AppPaths::Recording::UpperLeg);
     connectOutputFolder(ui->lowerFkBrowseButton, AppPaths::Recording::LowerPose);
     connectOutputFolder(ui->scriptOutputButton, AppPaths::Recording::ScriptStatic);
+    connectOutputFolder(ui->imuOutputButton, AppPaths::Recording::Imu);
     connect(ui->startCollectButton, &QPushButton::clicked, this, &MainWindow::startCollect);
     connect(ui->stopCollectButton, &QPushButton::clicked, this, &MainWindow::stopCollect);
     connect(ui->lowerFkEnabledCheckBox, &QCheckBox::toggled, this, &MainWindow::setLowerFkEnabled);
@@ -445,21 +473,34 @@ void MainWindow::setupConnections()
         connect(widgets.refreshButton, &QPushButton::clicked, this, &MainWindow::refreshImuPorts);
         connect(widgets.openButton, &QPushButton::clicked, this, [this, channel]() { openImu(channel); });
         connect(widgets.closeButton, &QPushButton::clicked, this, [this, channel]() { closeImu(channel); });
+        connect(widgets.recordStartButton, &QPushButton::clicked, this, [this, channel]() { startImuRecording(channel); });
+        connect(widgets.recordStopButton, &QPushButton::clicked, this, [this, channel]() { stopImuRecording(channel); });
         connect(widgets.configButton, &QPushButton::clicked, this, [this, channel]() { configureImu(channel); });
         connect(widgets.protocolCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this, channel](int) {
             if (m_scriptSequence.running() && channel == m_scriptImuChannel) stopMotionScript(QString::fromUtf8("IMU 协议已更改，脚本已停止"));
+            stopImuRecording(channel);
             const imu::ImuProtocol protocol = currentImuProtocol(channel);
             m_imus[channel]->setProtocol(protocol);
-            m_imuWidgets[channel].configButton->setEnabled(protocol != imu::ImuProtocol::AnoDt);
-            m_imuWidgets[channel].baudSpinBox->setValue(protocol == imu::ImuProtocol::AnoDt ? kAnoDtDefaultBaud : kHwt6033DefaultBaud);
+            m_imuStates[channel] = ImuChannelState{};
+            m_imuStates[channel].uiDirty = true;
+            m_imuWidgets[channel].configButton->setEnabled(
+                protocol != imu::ImuProtocol::AnoDt && protocol != imu::ImuProtocol::AnoDtV8);
+            const int baud = protocol == imu::ImuProtocol::AnoDtV8 ? kAnoV8DefaultBaud
+                : protocol == imu::ImuProtocol::AnoDt ? kAnoDtDefaultBaud : kHwt6033DefaultBaud;
+            m_imuWidgets[channel].baudSpinBox->setValue(baud);
         });
         connect(client, &imu::ImuSerialClient::opened, this, [this, channel](const QString& portName, qint32 baudRate) {
+            m_imuWidgets[channel].recordStartButton->setEnabled(true);
             m_imuWidgets[channel].statusLabel->setText(QString::fromUtf8("已打开 %1 @ %2").arg(portName).arg(baudRate));
             appendLog(QString::fromUtf8("IMU%1").arg(channel + 1),
                       QString::fromUtf8("串口已打开: %1 @ %2").arg(portName).arg(baudRate));
         });
         connect(client, &imu::ImuSerialClient::closed, this, [this, channel]() {
             if (m_scriptSequence.running() && channel == m_scriptImuChannel) stopMotionScript(QString::fromUtf8("IMU 已断开，脚本已停止"));
+            m_imuStates[channel] = ImuChannelState{};
+            m_imuStates[channel].uiDirty = true;
+            stopImuRecording(channel);
+            m_imuWidgets[channel].recordStartButton->setEnabled(false);
             m_imuWidgets[channel].statusLabel->setText(QString::fromUtf8("未连接"));
             appendLog(QString::fromUtf8("IMU%1").arg(channel + 1), QString::fromUtf8("串口已关闭"));
         });
@@ -485,6 +526,10 @@ void MainWindow::setupConnections()
         });
         connect(client, &imu::ImuSerialClient::sampleUpdated, this, [this, channel](const imu::ImuSample& sample) {
             onImuSampleUpdated(channel, sample);
+        });
+        connect(client, &imu::ImuSerialClient::measurementDecoded, this,
+                [this, channel](const imu::ImuSample& sample, quint8 frameId) {
+            m_imuRecorders[channel].appendSample(sample, frameId);
         });
     }
     connect(&m_imuUiTimer, &QTimer::timeout, this, &MainWindow::updateImuUi);
@@ -693,7 +738,6 @@ void MainWindow::closeImu(int channel)
     }
 
     m_imus[channel]->close();
-    m_imuStates[channel] = ImuChannelState{};
 }
 
 void MainWindow::closeAllImus()
@@ -703,13 +747,60 @@ void MainWindow::closeAllImus()
     }
 }
 
+void MainWindow::startImuRecording(int channel)
+{
+    auto& recorder = m_imuRecorders[channel];
+    if (!m_imus[channel]->isOpen() || recorder.sessionOpen()) return;
+
+    auto& widgets = m_imuWidgets[channel];
+    QString error;
+    const QString path = AppPaths::recordingPath(AppPaths::Recording::Imu, {}, &error,
+                                                QStringLiteral("imu%1").arg(channel + 1));
+    if (path.isEmpty() || !recorder.start(path, channel, &error)) {
+        recorder.stop();
+        recorder.takeError();
+        widgets.recordStatusLabel->setText(QString::fromUtf8("无法开始保存（%1）").arg(error));
+        widgets.recordStatusLabel->setToolTip({});
+        appendLog("ERR", QString::fromUtf8("IMU%1 保存失败 %2").arg(channel + 1).arg(error));
+        return;
+    }
+    widgets.recordStartButton->setEnabled(false);
+    widgets.recordStopButton->setEnabled(true);
+    widgets.recordStatusLabel->setText(QString::fromUtf8("正在保存 %1").arg(QFileInfo(path).fileName()));
+    widgets.recordStatusLabel->setToolTip(QDir::toNativeSeparators(path));
+    appendLog("SYS", QString::fromUtf8("IMU%1 独立保存至 %2").arg(channel + 1).arg(QDir::toNativeSeparators(path)));
+}
+
+void MainWindow::stopImuRecording(int channel, const QString& failure)
+{
+    auto& recorder = m_imuRecorders[channel];
+    auto& widgets = m_imuWidgets[channel];
+    if (!recorder.sessionOpen()) return;
+
+    recorder.stop();
+    const QString writeError = recorder.takeError();
+    const QString error = failure.isEmpty() ? writeError : failure;
+    const int rows = recorder.writtenRows();
+    widgets.recordStopButton->setEnabled(false);
+    widgets.recordStartButton->setEnabled(m_imus[channel]->isOpen());
+    const QString summary = QString::fromUtf8("%1，已保存 %2 行")
+        .arg(QFileInfo(recorder.filePath()).fileName()).arg(rows);
+    widgets.recordStatusLabel->setText(error.isEmpty() ? summary
+        : QString::fromUtf8("保存失败（%1） · %2").arg(error, summary));
+    if (!error.isEmpty()) {
+        appendLog("ERR", QString::fromUtf8("IMU%1 独立保存失败 %2").arg(channel + 1).arg(error));
+    }
+}
+
 void MainWindow::configureImu(int channel)
 {
     if (channel < 0 || channel >= kImuChannelCount) {
         return;
     }
 
-    if (currentImuProtocol(channel) == imu::ImuProtocol::AnoDt) {
+    const auto protocol = currentImuProtocol(channel);
+    if (protocol == imu::ImuProtocol::AnoDt || protocol == imu::ImuProtocol::AnoDtV8
+        || m_imuStates[channel].latestSample.protocol == imu::ImuProtocol::AnoDtV8) {
         appendLog(QString::fromUtf8("IMU%1").arg(channel + 1),
                   QString::fromUtf8("ANO DT 使用自身输出协议，无需发送 HWT6033 配置帧"));
         return;
@@ -745,6 +836,8 @@ imu::ImuProtocol MainWindow::currentImuProtocol(int channel) const
         return imu::ImuProtocol::Hwt6033;
     case 2:
         return imu::ImuProtocol::AnoDt;
+    case 3:
+        return imu::ImuProtocol::AnoDtV8;
     case 0:
     default:
         return imu::ImuProtocol::Auto;
@@ -755,11 +848,14 @@ QVector<CsvRecorder::ImuSnapshot> MainWindow::currentImuSnapshots() const
 {
     QVector<CsvRecorder::ImuSnapshot> snapshots;
     snapshots.reserve(kImuChannelCount);
+    const qint64 now = m_periodicUiClock.elapsed();
     for (int channel = 0; channel < kImuChannelCount; ++channel) {
+        const auto& state = m_imuStates[channel];
         CsvRecorder::ImuSnapshot snapshot;
-        snapshot.valid = m_imuStates[channel].hasSample;
+        snapshot.valid = m_imus[channel]->isOpen() && state.hasSample
+            && (state.latestSample.protocol != imu::ImuProtocol::AnoDtV8 || now - state.lastSampleMs <= kAnoV8MaxAgeMs);
         if (snapshot.valid) {
-            snapshot.sample = m_imuStates[channel].latestSample;
+            snapshot.sample = state.latestSample;
         }
         snapshots.append(snapshot);
     }
@@ -1239,10 +1335,15 @@ void MainWindow::onImuSampleUpdated(int channel, const imu::ImuSample& sample)
     state.latestSample = sample;
     state.hasSample = true;
     state.uiDirty = true;
+    state.lastSampleMs = m_periodicUiClock.elapsed();
 }
 
 void MainWindow::updateImuUi()
 {
+    for (int channel = 0; channel < kImuChannelCount; ++channel) {
+        const QString error = m_imuRecorders[channel].takeError();
+        if (!error.isEmpty()) stopImuRecording(channel, error);
+    }
     for (int i = 0; i < kPlatformCount; ++i) {
         const auto error = m_recorders[i].takeError();
         if (!error.isEmpty()) {
@@ -1260,7 +1361,13 @@ void MainWindow::updateImuUi()
     }
 
     bool hasDirty = false;
-    for (const auto& state : m_imuStates) {
+    const qint64 now = m_periodicUiClock.elapsed();
+    for (auto& state : m_imuStates) {
+        if (state.hasSample && state.latestSample.protocol == imu::ImuProtocol::AnoDtV8
+            && now - state.lastSampleMs > kAnoV8MaxAgeMs) {
+            state.hasSample = false;
+            state.uiDirty = true;
+        }
         hasDirty = hasDirty || state.uiDirty;
     }
     if (!hasDirty) {
@@ -1273,22 +1380,16 @@ void MainWindow::updateImuUi()
     auto rawText = [](const std::array<qint16, 3>& raw) {
         return QString("%1,%2,%3").arg(raw[0]).arg(raw[1]).arg(raw[2]);
     };
-    auto setRow = [&frameHex, &rawText](QTableWidget* table,
-                         int row,
-                         const std::array<double, 3>& values,
-                         bool valid,
-                         quint64 count,
-                         const std::array<qint16, 3>& raw,
-                         const QByteArray& frame) {
+    const auto setRow = [](QTableWidget* table, int row, const std::array<double, 3>& values,
+                           bool valid, bool v8, const QString& status) {
         for (int col = 0; col < 3; ++col) {
-            table->item(row, col)->setText(valid ? QString::number(values[col], 'f', 4) : QStringLiteral("-"));
+            table->item(row, col)->setText(valid ? QString::number(values[col], 'f', v8 ? 6 : 4)
+                                               : v8 ? QStringLiteral("0") : QStringLiteral("-"));
         }
-        table->item(row, 3)->setText(valid
-                                         ? QString::fromUtf8("#%1 raw=%2 hex=%3")
-                                               .arg(count)
-                                               .arg(rawText(raw))
-                                               .arg(frameHex(frame))
-                                         : QString::fromUtf8("等待"));
+        table->item(row, 3)->setText(valid ? status : QString::fromUtf8("无数据"));
+    };
+    const auto legacyStatus = [&frameHex, &rawText](quint64 count, const auto& raw, const QByteArray& frame) {
+        return QStringLiteral("#%1 raw=%2 hex=%3").arg(count).arg(rawText(raw), frameHex(frame));
     };
 
     for (int channel = 0; channel < kImuChannelCount; ++channel) {
@@ -1299,33 +1400,36 @@ void MainWindow::updateImuUi()
         state.uiDirty = false;
 
         auto* table = m_imuWidgets[channel].table;
-        if (state.hasSample) {
-            const imu::ImuSample& sample = state.latestSample;
-            setRow(table,
-                   0,
-                   sample.accelerationG,
-                   sample.hasAcceleration,
-                   sample.accelerationFrameCount,
-                   sample.accelerationRaw,
-                   sample.lastAccelerationFrame);
-            setRow(table,
-                   1,
-                   sample.gyroDps,
-                   sample.hasGyro,
-                   sample.gyroFrameCount,
-                   sample.gyroRaw,
-                   sample.lastGyroFrame);
-            setRow(table,
-                   2,
-                   sample.angleDeg,
-                   sample.hasAngle,
-                   sample.angleFrameCount,
-                   sample.angleRaw,
-                   sample.lastAngleFrame);
+        const auto& sample = state.latestSample;
+        const bool v8 = sample.protocol == imu::ImuProtocol::AnoDtV8
+            || currentImuProtocol(channel) == imu::ImuProtocol::AnoDtV8;
+        if (table->isRowHidden(3) == v8) {
+            for (int row = 3; row < table->rowCount(); ++row) table->setRowHidden(row, !v8);
+            table->setMinimumHeight(v8 ? 254 : 132);
+        }
+        const QString f1Status = QStringLiteral("SCH16T F1  %1").arg(frameHex(sample.lastAccelerationFrame));
+        setRow(table, 0, sample.accelerationG, state.hasSample && sample.hasAcceleration, v8,
+               v8 ? f1Status : legacyStatus(sample.accelerationFrameCount, sample.accelerationRaw, sample.lastAccelerationFrame));
+        setRow(table, 1, sample.gyroDps, state.hasSample && sample.hasGyro, v8,
+               v8 ? f1Status : legacyStatus(sample.gyroFrameCount, sample.gyroRaw, sample.lastGyroFrame));
+        setRow(table, 2, sample.angleDeg, state.hasSample && sample.hasAngle, v8,
+               legacyStatus(sample.angleFrameCount, sample.angleRaw, sample.lastAngleFrame));
+        if (v8) {
+            setRow(table, 3, sample.gyroRadps, state.hasSample && sample.hasGyro, true, QStringLiteral("SCH16T F1"));
+            for (int i = 0; i < 4; ++i) {
+                setRow(table, i + 4, sample.anoV8.adxlG[i], state.hasSample && (sample.anoV8.validMask & (2 << i)),
+                       true, QStringLiteral("F%1").arg(i + 2));
+            }
         }
 
-        if (state.hasSample && state.latestSample.hasAngle) {
-            const imu::ImuSample& sample = state.latestSample;
+        if (!m_imus[channel]->isOpen()) {
+            m_imuWidgets[channel].statusLabel->setText(QString::fromUtf8("未连接"));
+        } else if (v8 && state.hasSample) {
+            m_imuWidgets[channel].statusLabel->setText(
+                QString::fromUtf8("ANO DT V8.10  轮次=%1  MCU=%2 ms  有效掩码=0x%3")
+                    .arg(sample.anoV8.sequence).arg(sample.anoV8.readMs)
+                    .arg(sample.anoV8.validMask, 2, 16, QLatin1Char('0')));
+        } else if (state.hasSample && sample.hasAngle) {
             m_imuWidgets[channel].statusLabel->setText(
                 QString::fromUtf8("%1  Roll=%2 Pitch=%3 Yaw=%4°  raw=%5  %6")
                     .arg(imuProtocolName(sample.protocol))

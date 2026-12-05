@@ -96,6 +96,8 @@ private:
     void openImu(int channel);
     void closeImu(int channel);
     void closeAllImus();
+    void startImuRecording(int channel);
+    void stopImuRecording(int channel, const QString& failure = {});
     void configureImu(int channel);
     void sendImuPayload(int channel, const QByteArray& payload, const QString& label);
     imu::ImuProtocol currentImuProtocol(int channel) const;
@@ -134,11 +136,15 @@ private:
         QPushButton* configButton = nullptr;
         QLabel* statusLabel = nullptr;
         QTableWidget* table = nullptr;
+        QPushButton* recordStartButton = nullptr;
+        QPushButton* recordStopButton = nullptr;
+        QLabel* recordStatusLabel = nullptr;
     };
     struct ImuChannelState {
         imu::ImuSample latestSample;
         bool hasSample = false;
         bool uiDirty = false;
+        qint64 lastSampleMs = -1;
         qint64 bytesReceived = 0;
         QByteArray lastChunk;
         QByteArray recentBytes;
@@ -152,6 +158,7 @@ private:
     std::array<std::unique_ptr<imu::ImuSerialClient>, kImuChannelCount> m_imus;
     std::array<ImuChannelWidgets, kImuChannelCount> m_imuWidgets;
     std::array<ImuChannelState, kImuChannelCount> m_imuStates;
+    std::array<ImuCsvRecorder, kImuChannelCount> m_imuRecorders;
     QVector<SineMotionPreset> m_sineMotionPresets;
     std::array<CsvRecorder, kPlatformCount> m_recorders;
     stewart::TargetState m_targetState;
